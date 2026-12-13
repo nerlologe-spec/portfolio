@@ -12,7 +12,7 @@
  */
 const PHOTOS = [
   {
-    src: 'images/01.jpg',
+    src: 'images/01.jpeg',
     title: 'Untitled I',
     year: '2026',
     categories: ['selected', 'portraits'],
@@ -20,7 +20,7 @@ const PHOTOS = [
     offsetTop: '0'
   },
   {
-    src: 'images/02.jpg',
+    src: 'images/02.jpeg',
     title: 'Study in Shadow',
     year: '2026',
     categories: ['selected', 'personal'],
@@ -28,7 +28,7 @@ const PHOTOS = [
     offsetTop: '0'
   },
   {
-    src: 'images/03.jpg',
+    src: 'images/03.jpeg',
     title: 'Mask',
     year: '2026',
     categories: ['selected', 'personal'],
@@ -36,7 +36,7 @@ const PHOTOS = [
     offsetTop: '14vh'
   },
   {
-    src: 'images/04.jpg',
+    src: 'images/04.jpeg',
     title: 'Portrait II',
     year: '2026',
     categories: ['selected', 'portraits'],
@@ -44,7 +44,7 @@ const PHOTOS = [
     offsetTop: '0'
   },
   {
-    src: 'images/05.jpg',
+    src: 'images/05.jepg',
     title: 'Fragment',
     year: '2025',
     categories: ['selected', 'archive'],
@@ -52,7 +52,7 @@ const PHOTOS = [
     offsetTop: '0'
   },
   {
-    src: 'images/06.jpg',
+    src: 'images/06.jpeg',
     title: 'Winter Light',
     year: '2025',
     categories: ['personal', 'archive'],
