@@ -1,8 +1,27 @@
 [
-  { "src": "images/01.jpg", "title": "Untitled I", "scale": 100 },
-  { "src": "images/02.jpg", "title": "Untitled II", "scale": 85 },
-  { "src": "images/03.jpg", "title": "Untitled III", "scale": 100 },
-  { "src": "images/04.jpg", "title": "Untitled IV", "scale": 75 },
-  { "src": "images/05.jpg", "title": "Untitled V", "scale": 100 },
-  { "src": "images/06.jpg", "title": "Untitled VI", "scale": 90 }
+  {
+    "src": "images/p-1797523731275-gcxp.jpg",
+    "title": "Sofia",
+    "scale": 100
+  },
+  {
+    "src": "images/p-1797523741001-7hl9.jpg",
+    "title": "Vanya",
+    "scale": 100
+  },
+  {
+    "src": "images/p-1797523752453-v46c.jpg",
+    "title": "Birds",
+    "scale": 80
+  },
+  {
+    "src": "images/p-1797523757770-tshw.jpg",
+    "title": "Aline",
+    "scale": 80
+  },
+  {
+    "src": "images/p-1797523747801-8aor.jpg",
+    "title": "Margo",
+    "scale": 100
+  }
 ]
