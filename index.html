@@ -3,68 +3,74 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>David Rublev — Photography</title>
-  <meta name="description" content="Photography portfolio of David Rublev.">
+  <title>David Rublev — Photographer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <header class="site-header">
-    <a href="#selected" class="brand" data-nav="selected">David Rublev</a>
+<body class="is-intro">
+  <div id="intro" class="intro" aria-hidden="true">
+    <div class="intro-lockup">
+      <span id="intro-name" class="intro-word">David Rublev</span>
+      <span id="intro-role" class="intro-word">Photographer</span>
+    </div>
+  </div>
 
-    <nav class="site-nav" aria-label="Main navigation">
-      <a href="#selected" data-nav="selected" class="is-active">Selected</a>
-      <a href="#portraits" data-nav="portraits">Portraits</a>
-      <a href="#personal" data-nav="personal">Personal</a>
-      <a href="#archive" data-nav="archive">Archive</a>
-    </nav>
+  <main class="stage" id="stage">
+    <div class="stage-frame" id="stage-frame">
+      <img id="photo" src="" alt="">
+      <div id="photo-error" class="photo-error" hidden></div>
+    </div>
 
-    <a href="#info" class="info-link" data-nav="info">Info</a>
-  </header>
-
-  <main id="gallery-view" class="gallery-view">
-    <div id="gallery-grid" class="gallery-grid"></div>
+    <div id="zone-prev" class="nav-zone nav-zone-prev" aria-label="Previous"></div>
+    <div id="zone-next" class="nav-zone nav-zone-next" aria-label="Next"></div>
   </main>
 
-  <section id="info-view" class="info-view" hidden>
-    <div class="info-block">
+  <section id="gallery-overlay" class="gallery-overlay" aria-label="Gallery" hidden>
+    <div id="gallery-grid" class="gallery-grid"></div>
+  </section>
+
+  <section id="info-overlay" class="info-overlay" aria-label="Information" hidden>
+    <div id="info-panel" class="info-panel">
       <p class="info-bio">
-        David Rublev is a photographer working across portraiture and personal visual studies.
+        David Rublev is an independent photographer working across portraiture, editorial commissions, and personal visual studies.
       </p>
 
-      <div class="info-group">
-        <h2>Contact</h2>
-        <p><a href="mailto:mail@example.com">mail@example.com</a></p>
-        <p><a href="https://instagram.com/username" target="_blank" rel="noopener noreferrer">Instagram</a></p>
+      <div class="info-grid">
+        <div class="info-block">
+          <div class="info-label">Contact</div>
+          <p><a href="mailto:mr.rublv@internet.ru">mr.rublv@internet.ru</a></p>
+          <p><a href="https://t.me/davidrublevphoto?text=Здравствуйте,%20хочу%20узнать%20про%20съёмку" target="_blank" rel="noopener noreferrer">Telegram</a></p>
+        </div>
+
+        <div class="info-block">
+          <div class="info-label">Profiles</div>
+          <p><a href="https://instagram.com/davidrublevphoto" target="_blank" rel="noopener noreferrer">Instagram</a></p>
+        </div>
       </div>
 
-      <div class="info-group">
-        <h2>Selected / Notes</h2>
-        <p>Available for editorial and commercial commissions.</p>
-        <p>Prints available upon request.</p>
+      <div class="info-block">
+        <div class="info-label">Inquiries</div>
+        <p>Available for editorial and commercial commissions. Prints available upon request.</p>
       </div>
 
-      <p class="info-copyright">&copy; <span id="year"></span> David Rublev. All rights reserved.</p>
+      <div class="info-copy">&copy; <span id="year"></span> David Rublev</div>
     </div>
   </section>
 
-  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Image viewer" hidden>
-    <div class="lightbox-top">
-      <span class="lightbox-brand">David Rublev</span>
-      <button type="button" id="lb-close" class="lb-btn">Close</button>
-    </div>
+  <div class="bottom-nav-wrap">
+    <nav class="bottom-nav" id="bottom-nav" aria-label="Navigation">
+      <button type="button" id="gallery-toggle" class="nav-btn">Gallery</button>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <button type="button" id="info-toggle" class="nav-btn">Information</button>
+    </nav>
+  </div>
 
-    <div class="lightbox-stage" id="lb-stage">
-      <img id="lb-img" src="" alt="">
-      <div class="lb-zone lb-zone-prev" id="lb-zone-prev" aria-label="Previous image"></div>
-      <div class="lb-zone lb-zone-next" id="lb-zone-next" aria-label="Next image"></div>
-    </div>
-
-    <div class="lightbox-bottom">
-      <div id="lb-caption" class="lb-caption"></div>
-      <div class="lb-controls">
-        <button type="button" id="lb-prev" class="lb-btn">Prev</button>
-        <span id="lb-counter" class="lb-counter">01 / 01</span>
-        <button type="button" id="lb-next" class="lb-btn">Next</button>
+  <div id="cursor" class="custom-cursor" aria-hidden="true">
+    <div id="cursor-motion" class="cursor-motion">
+      <div id="cursor-scale" class="cursor-scale">
+        <span id="cursor-text"></span>
       </div>
     </div>
   </div>
