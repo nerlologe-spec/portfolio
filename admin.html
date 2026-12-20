@@ -7,7 +7,7 @@
   <title>Admin — Portfolio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #f6f6f6;
@@ -17,7 +17,7 @@
       --muted: #6e6e6e;
       --danger: #b91c1c;
       --ok: #15803d;
-      --font: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --font: "Helvetica Neue", "Golos Text", Helvetica, Arial, sans-serif;
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -32,7 +32,7 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    button, input {
+    button, input, select {
       font: inherit;
       color: inherit;
     }
@@ -124,7 +124,8 @@
     }
 
     .field input[type="text"],
-    .field input[type="password"] {
+    .field input[type="password"],
+    .field select {
       width: 100%;
       padding: 9px 11px;
       border: 1px solid var(--border);
@@ -133,7 +134,8 @@
       outline: none;
     }
 
-    .field input:focus {
+    .field input:focus,
+    .field select:focus {
       border-color: #0d0d0d;
     }
 
@@ -210,7 +212,71 @@
       padding: 24px;
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: 20px;
+    }
+
+    /* Панель альбомов */
+    .albums-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .albums-tabs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .album-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      background: #fafafa;
+      border: 1px solid var(--border);
+    }
+
+    .album-tab.is-active {
+      background: #0d0d0d;
+      color: #ffffff;
+      border-color: #0d0d0d;
+      font-weight: 500;
+    }
+
+    .album-tab-count {
+      font-size: 11px;
+      opacity: 0.7;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .album-controls {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .album-name-field {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .album-btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     /* Живой предпросмотр выбранного кадра */
@@ -265,7 +331,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
+      gap: 8px;
+      font-size: 10px;
+      font-weight: 600;
       color: #000000;
       letter-spacing: 0.01em;
     }
@@ -285,7 +353,7 @@
     .inspector {
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
     }
 
     .inspector-title {
@@ -500,7 +568,7 @@
 
       <div class="field">
         <label for="gh-owner">GitHub Username</label>
-        <input id="gh-owner" type="text" placeholder="nerfologe-spec" required>
+        <input id="gh-owner" type="text" placeholder="nerlologe-spec" required>
       </div>
 
       <div class="row-2">
@@ -546,7 +614,24 @@
     </header>
 
     <main class="workspace">
-      <!-- Предпросмотр и инспектор масштаба -->
+      <!-- Управление альбомами -->
+      <section class="albums-section">
+        <div id="albums-tabs" class="albums-tabs"></div>
+
+        <div id="album-controls" class="album-controls">
+          <div class="field album-name-field">
+            <label for="album-title-input">Название альбома (появляется при переходе между сериями)</label>
+            <input id="album-title-input" type="text" placeholder="Например: Birds">
+          </div>
+          <div class="album-btn-group">
+            <button type="button" id="album-left-btn" title="Сдвинуть альбом раньше">← Альбом</button>
+            <button type="button" id="album-right-btn" title="Сдвинуть альбом позже">Альбом →</button>
+            <button type="button" id="album-delete-btn" class="btn-danger">Удалить альбом</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Предпросмотр и инспектор кадра -->
       <section class="preview-section">
         <div class="stage-mock">
           <div id="mock-cursor" class="stage-mock-cursor"></div>
@@ -554,15 +639,20 @@
             <img id="mock-img" src="" alt="" hidden>
             <span id="mock-empty" class="stage-mock-empty">Выбери фотографию ниже</span>
           </div>
-          <div class="stage-mock-nav">Gallery - Colophon</div>
+          <div class="stage-mock-nav">Gallery — Information</div>
         </div>
 
         <div class="inspector">
           <div class="inspector-title">Настройка выбранного кадра</div>
 
           <div class="field">
-            <label for="insp-title">Название (в курсоре)</label>
-            <input id="insp-title" type="text" placeholder="Можно оставить пустым">
+            <label for="insp-title">Подпись кадра (оставь пустой для названия альбома)</label>
+            <input id="insp-title" type="text" placeholder="Необязательно">
+          </div>
+
+          <div class="field">
+            <label for="insp-album-select">Перенести в альбом</label>
+            <select id="insp-album-select"></select>
           </div>
 
           <div class="field">
@@ -584,14 +674,14 @@
         </div>
       </section>
 
-      <!-- Загрузка -->
+      <!-- Загрузка в текущий альбом -->
       <div id="dropzone" class="dropzone" role="button" tabindex="0">
-        <strong>Добавить фотографии</strong>
+        <strong id="dropzone-title">Добавить фотографии в текущий альбом</strong>
         <span>Перетащи сюда или кликни. Автоматическое сжатие до 2200px (JPEG 88%) перед отправкой в GitHub.</span>
         <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
       </div>
 
-      <!-- Сетка снимков -->
+      <!-- Сетка снимков текущего альбома -->
       <section id="cards-grid" class="cards-grid"></section>
     </main>
   </div>
@@ -603,9 +693,10 @@
 
     let config = null; // { owner, repo, branch, token }
     let currentCommitSha = '';
-    let items = []; // { id, src, title, scale, pendingBase64?, previewUrl?, sizeKb? }
+    let albums = []; // [{ id, title, photos: [{ id, src, title, scale, pendingBase64?, previewUrl?, sizeKb?, dimensions? }] }]
     let deletedSrcs = new Set();
-    let selectedIndex = -1;
+    let selectedAlbumIndex = 0;
+    let selectedPhotoIndex = -1;
     let isDirty = false;
     let isPublishing = false;
     let dragIndex = -1;
@@ -628,20 +719,29 @@
     const publishBtn = document.getElementById('publish-btn');
     const logoutBtn = document.getElementById('logout-btn');
 
+    const albumsTabs = document.getElementById('albums-tabs');
+    const albumControls = document.getElementById('album-controls');
+    const albumTitleInput = document.getElementById('album-title-input');
+    const albumLeftBtn = document.getElementById('album-left-btn');
+    const albumRightBtn = document.getElementById('album-right-btn');
+    const albumDeleteBtn = document.getElementById('album-delete-btn');
+
     const mockImg = document.getElementById('mock-img');
     const mockEmpty = document.getElementById('mock-empty');
     const mockCursor = document.getElementById('mock-cursor');
     const inspTitle = document.getElementById('insp-title');
+    const inspAlbumSelect = document.getElementById('insp-album-select');
     const inspScale = document.getElementById('insp-scale');
     const inspScaleVal = document.getElementById('insp-scale-val');
     const inspMeta = document.getElementById('insp-meta');
 
     const dropzone = document.getElementById('dropzone');
+    const dropzoneTitle = document.getElementById('dropzone-title');
     const fileInput = document.getElementById('file-input');
     const cardsGrid = document.getElementById('cards-grid');
 
-    function uid() {
-      return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+    function uid(prefix = 'id') {
+      return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
     }
 
     function formatNum(n) {
@@ -672,6 +772,28 @@
       isDirty = flag;
       dirtyBadge.hidden = !isDirty;
       publishBtn.disabled = !isDirty || isPublishing;
+    }
+
+    function getCurrentAlbum() {
+      return albums[selectedAlbumIndex] || null;
+    }
+
+    function getCurrentPhoto() {
+      const alb = getCurrentAlbum();
+      return alb && alb.photos[selectedPhotoIndex] ? alb.photos[selectedPhotoIndex] : null;
+    }
+
+    function getPreviewCursorLabel(album, photoIndex) {
+      if (!album || !album.photos[photoIndex]) return '00/00';
+      const item = album.photos[photoIndex];
+      const num = `${formatNum(photoIndex + 1)}/${formatNum(album.photos.length)}`;
+      const albTitle = album.title.trim();
+      const phTitle = item.title.trim();
+      if (albTitle && phTitle && albTitle.toLowerCase() !== phTitle.toLowerCase()) {
+        return `${albTitle} · ${phTitle} - ${num}`;
+      }
+      const name = phTitle || albTitle;
+      return name ? `${name} - ${num}` : num;
     }
 
     async function ghApi(endpoint, options = {}) {
@@ -707,6 +829,32 @@
       return `https://raw.githubusercontent.com/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/${currentCommitSha}/${encodePath(item.src)}`;
     }
 
+    function normalizeLoadedJson(parsed) {
+      const mapPhotos = (arr) =>
+        (Array.isArray(arr) ? arr : [])
+          .filter((x) => x && typeof x.src === 'string' && x.src.trim())
+          .map((x) => ({
+            id: uid('ph'),
+            src: x.src.trim(),
+            title: typeof x.title === 'string' ? x.title : '',
+            scale: clampScale(x.scale)
+          }));
+
+      if (Array.isArray(parsed)) {
+        return [{ id: uid('alb'), title: '', photos: mapPhotos(parsed) }];
+      }
+
+      if (parsed && Array.isArray(parsed.albums) && parsed.albums.length) {
+        return parsed.albums.map((alb) => ({
+          id: typeof alb.id === 'string' && alb.id ? alb.id : uid('alb'),
+          title: typeof alb.title === 'string' ? alb.title : '',
+          photos: mapPhotos(alb.photos)
+        }));
+      }
+
+      return [{ id: uid('alb'), title: 'Album 1', photos: [] }];
+    }
+
     async function loadFromGitHub() {
       setStatus(appStatus, 'Загрузка данных из GitHub...');
       reloadBtn.disabled = true;
@@ -715,34 +863,26 @@
         const refData = await ghApi(`/git/ref/heads/${encodeURIComponent(config.branch)}`);
         currentCommitSha = refData.object.sha;
 
-        let loaded = [];
+        let loadedAlbums = [{ id: uid('alb'), title: 'Album 1', photos: [] }];
         try {
           const fileData = await ghApi(`/contents/photos.json?ref=${encodeURIComponent(config.branch)}`);
           const jsonText = decodeBase64Utf8(fileData.content);
           const parsed = JSON.parse(jsonText);
-          if (Array.isArray(parsed)) {
-            loaded = parsed
-              .filter((x) => x && typeof x.src === 'string' && x.src.trim())
-              .map((x) => ({
-                id: uid(),
-                src: x.src.trim(),
-                title: typeof x.title === 'string' ? x.title : '',
-                scale: clampScale(x.scale)
-              }));
-          }
+          loadedAlbums = normalizeLoadedJson(parsed);
         } catch (err) {
           if (err.status !== 404) throw err;
           setStatus(appStatus, 'photos.json не найден — будет создан при публикации.');
         }
 
-        items = loaded;
+        albums = loadedAlbums;
         deletedSrcs = new Set();
-        selectedIndex = items.length ? 0 : -1;
+        selectedAlbumIndex = 0;
+        selectedPhotoIndex = albums[0] && albums[0].photos.length ? 0 : -1;
         markDirty(false);
         renderAll();
-        if (items.length) {
-          setStatus(appStatus, `Загружено кадров: ${items.length}`, 'ok');
-        }
+
+        const totalPhotos = albums.reduce((sum, a) => sum + a.photos.length, 0);
+        setStatus(appStatus, `Загружено альбомов: ${albums.length}, кадров: ${totalPhotos}`, 'ok');
       } catch (err) {
         setStatus(appStatus, `Ошибка загрузки: ${err.message}`, 'error');
         throw err;
@@ -792,6 +932,12 @@
       const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
       if (!files.length) return;
 
+      if (!albums.length) {
+        albums.push({ id: uid('alb'), title: 'Album 1', photos: [] });
+        selectedAlbumIndex = 0;
+      }
+
+      const album = getCurrentAlbum();
       setStatus(appStatus, `Сжатие изображений (0/${files.length})...`);
       let added = 0;
 
@@ -799,8 +945,8 @@
         try {
           const result = await compressImage(file);
           const filename = `images/p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`;
-          items.push({
-            id: uid(),
+          album.photos.push({
+            id: uid('ph'),
             src: filename,
             title: '',
             scale: 100,
@@ -817,21 +963,142 @@
       }
 
       if (added > 0) {
-        selectedIndex = items.length - 1;
+        selectedPhotoIndex = album.photos.length - 1;
         markDirty(true);
         renderAll();
         setStatus(appStatus, `Добавлено кадров: ${added}. Нажми «Опубликовать» для сохранения.`, 'ok');
       }
     }
 
+    /* Управление альбомами */
+    function addAlbum() {
+      albums.push({
+        id: uid('alb'),
+        title: `Album ${albums.length + 1}`,
+        photos: []
+      });
+      selectedAlbumIndex = albums.length - 1;
+      selectedPhotoIndex = -1;
+      markDirty(true);
+      renderAll();
+      albumTitleInput.focus();
+      albumTitleInput.select();
+    }
+
+    function moveAlbum(delta) {
+      const to = selectedAlbumIndex + delta;
+      if (to < 0 || to >= albums.length) return;
+      const [moved] = albums.splice(selectedAlbumIndex, 1);
+      albums.splice(to, 0, moved);
+      selectedAlbumIndex = to;
+      markDirty(true);
+      renderAll();
+    }
+
+    function deleteCurrentAlbum() {
+      const album = getCurrentAlbum();
+      if (!album) return;
+      if (album.photos.length > 0 && !confirm(`Удалить альбом «${album.title || 'Без названия'}» вместе с ${album.photos.length} фото?`)) {
+        return;
+      }
+
+      album.photos.forEach((p) => {
+        if (!p.pendingBase64) deletedSrcs.add(p.src);
+      });
+
+      albums.splice(selectedAlbumIndex, 1);
+      if (selectedAlbumIndex >= albums.length) {
+        selectedAlbumIndex = albums.length - 1;
+      }
+      const nextAlb = getCurrentAlbum();
+      selectedPhotoIndex = nextAlb && nextAlb.photos.length ? 0 : -1;
+      markDirty(true);
+      renderAll();
+    }
+
+    function movePhotoToAlbum(targetAlbumIndex) {
+      const fromAlb = getCurrentAlbum();
+      const toAlb = albums[targetAlbumIndex];
+      if (!fromAlb || !toAlb || targetAlbumIndex === selectedAlbumIndex) return;
+
+      const [photo] = fromAlb.photos.splice(selectedPhotoIndex, 1);
+      if (!photo) return;
+      toAlb.photos.push(photo);
+
+      selectedAlbumIndex = targetAlbumIndex;
+      selectedPhotoIndex = toAlb.photos.length - 1;
+      markDirty(true);
+      renderAll();
+    }
+
+    function renderAlbumsBar() {
+      albumsTabs.innerHTML = '';
+      const frag = document.createDocumentFragment();
+
+      albums.forEach((alb, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'album-tab' + (idx === selectedAlbumIndex ? ' is-active' : '');
+
+        const label = document.createElement('span');
+        label.textContent = `${formatNum(idx + 1)}. ${alb.title.trim() || 'Без названия'}`;
+
+        const count = document.createElement('span');
+        count.className = 'album-tab-count';
+        count.textContent = `(${alb.photos.length})`;
+
+        btn.append(label, count);
+        btn.addEventListener('click', () => {
+          selectedAlbumIndex = idx;
+          selectedPhotoIndex = alb.photos.length ? 0 : -1;
+          renderAll();
+        });
+        frag.appendChild(btn);
+      });
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.textContent = '+ Новый альбом';
+      addBtn.addEventListener('click', addAlbum);
+      frag.appendChild(addBtn);
+
+      albumsTabs.appendChild(frag);
+
+      const current = getCurrentAlbum();
+      albumControls.hidden = !current;
+      if (current) {
+        if (document.activeElement !== albumTitleInput) {
+          albumTitleInput.value = current.title;
+        }
+        albumLeftBtn.disabled = selectedAlbumIndex === 0;
+        albumRightBtn.disabled = selectedAlbumIndex === albums.length - 1;
+        albumDeleteBtn.disabled = albums.length === 0;
+        dropzoneTitle.textContent = `Добавить фотографии в альбом «${current.title.trim() || 'Без названия'}»`;
+      } else {
+        dropzoneTitle.textContent = 'Создай альбом или перетащи фотографии сюда';
+      }
+    }
+
     function updateInspector() {
-      const item = items[selectedIndex];
-      if (!item) {
+      const album = getCurrentAlbum();
+      const item = getCurrentPhoto();
+
+      inspAlbumSelect.innerHTML = '';
+      albums.forEach((alb, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = `${formatNum(idx + 1)}. ${alb.title.trim() || 'Без названия'}`;
+        if (idx === selectedAlbumIndex) opt.selected = true;
+        inspAlbumSelect.appendChild(opt);
+      });
+
+      if (!item || !album) {
         mockImg.hidden = true;
         mockEmpty.hidden = false;
         mockCursor.textContent = '00/00';
         inspTitle.value = '';
         inspTitle.disabled = true;
+        inspAlbumSelect.disabled = true;
         inspScale.value = 100;
         inspScale.disabled = true;
         inspScaleVal.textContent = '—';
@@ -840,6 +1107,7 @@
       }
 
       inspTitle.disabled = false;
+      inspAlbumSelect.disabled = albums.length < 2;
       inspScale.disabled = false;
 
       mockEmpty.hidden = true;
@@ -847,8 +1115,7 @@
       mockImg.src = getItemPreviewSrc(item);
       mockImg.style.setProperty('--mock-scale', `${item.scale}%`);
 
-      const num = `${formatNum(selectedIndex + 1)}/${formatNum(items.length)}`;
-      mockCursor.textContent = item.title ? `${item.title} ${num}` : num;
+      mockCursor.textContent = getPreviewCursorLabel(album, selectedPhotoIndex);
 
       if (document.activeElement !== inspTitle) {
         inspTitle.value = item.title;
@@ -863,23 +1130,26 @@
     }
 
     function moveItem(from, to) {
-      if (to < 0 || to >= items.length || from === to) return;
-      const [moved] = items.splice(from, 1);
-      items.splice(to, 0, moved);
-      selectedIndex = to;
+      const album = getCurrentAlbum();
+      if (!album || to < 0 || to >= album.photos.length || from === to) return;
+      const [moved] = album.photos.splice(from, 1);
+      album.photos.splice(to, 0, moved);
+      selectedPhotoIndex = to;
       markDirty(true);
       renderAll();
     }
 
     function deleteItem(index) {
-      const item = items[index];
+      const album = getCurrentAlbum();
+      if (!album) return;
+      const item = album.photos[index];
       if (!item) return;
       if (!item.pendingBase64) {
         deletedSrcs.add(item.src);
       }
-      items.splice(index, 1);
-      if (selectedIndex >= items.length) {
-        selectedIndex = items.length - 1;
+      album.photos.splice(index, 1);
+      if (selectedPhotoIndex >= album.photos.length) {
+        selectedPhotoIndex = album.photos.length - 1;
       }
       markDirty(true);
       renderAll();
@@ -887,17 +1157,20 @@
 
     function renderGrid() {
       cardsGrid.innerHTML = '';
+      const album = getCurrentAlbum();
+      if (!album) return;
+
       const fragment = document.createDocumentFragment();
 
-      items.forEach((item, index) => {
+      album.photos.forEach((item, index) => {
         const card = document.createElement('div');
-        card.className = 'card' + (index === selectedIndex ? ' is-selected' : '');
+        card.className = 'card' + (index === selectedPhotoIndex ? ' is-selected' : '');
         card.draggable = true;
 
         const media = document.createElement('div');
         media.className = 'card-media';
         media.addEventListener('click', () => {
-          selectedIndex = index;
+          selectedPhotoIndex = index;
           renderAll();
         });
 
@@ -921,14 +1194,14 @@
         const titleInput = document.createElement('input');
         titleInput.type = 'text';
         titleInput.className = 'card-title-input';
-        titleInput.placeholder = 'Название для курсора';
+        titleInput.placeholder = album.title.trim() ? `По умолчанию: ${album.title.trim()}` : 'Подпись кадра';
         titleInput.value = item.title;
         titleInput.addEventListener('focus', () => {
           card.draggable = false;
-          if (selectedIndex !== index) {
-            selectedIndex = index;
+          if (selectedPhotoIndex !== index) {
+            selectedPhotoIndex = index;
             document.querySelectorAll('.card').forEach((c, i) => {
-              c.classList.toggle('is-selected', i === selectedIndex);
+              c.classList.toggle('is-selected', i === selectedPhotoIndex);
             });
             updateInspector();
           }
@@ -939,7 +1212,7 @@
         titleInput.addEventListener('input', (e) => {
           item.title = e.target.value;
           markDirty(true);
-          if (selectedIndex === index) updateInspector();
+          if (selectedPhotoIndex === index) updateInspector();
         });
 
         const actions = document.createElement('div');
@@ -961,7 +1234,7 @@
         rightBtn.className = 'btn-xs';
         rightBtn.textContent = '→';
         rightBtn.title = 'Сдвинуть позже';
-        rightBtn.disabled = index === items.length - 1;
+        rightBtn.disabled = index === album.photos.length - 1;
         rightBtn.addEventListener('click', () => moveItem(index, index + 1));
 
         moveGroup.append(leftBtn, rightBtn);
@@ -976,7 +1249,6 @@
         body.append(titleInput, actions);
         card.append(media, body);
 
-        /* Drag & Drop */
         card.addEventListener('dragstart', (e) => {
           if (e.target.closest('input, button')) {
             e.preventDefault();
@@ -1018,6 +1290,7 @@
     }
 
     function renderAll() {
+      renderAlbumsBar();
       renderGrid();
       updateInspector();
     }
@@ -1025,7 +1298,9 @@
     /* Атомарная публикация через GitHub Git Data API (1 коммит) */
     async function publishChanges() {
       if (isPublishing || !isDirty) return;
-      if (items.length === 0 && !confirm('В портфолио 0 фотографий. Всё равно опубликовать пустой список?')) {
+
+      const allPhotos = albums.flatMap((a) => a.photos);
+      if (allPhotos.length === 0 && !confirm('В портфолио 0 фотографий. Всё равно опубликовать?')) {
         return;
       }
 
@@ -1045,7 +1320,7 @@
         const existingPaths = new Set((treeData.tree || []).map((entry) => entry.path));
 
         const treeEntries = [];
-        const pendingItems = items.filter((it) => it.pendingBase64);
+        const pendingItems = allPhotos.filter((it) => it.pendingBase64);
 
         for (let i = 0; i < pendingItems.length; i++) {
           const item = pendingItems[i];
@@ -1065,7 +1340,7 @@
           });
         }
 
-        const activeSrcs = new Set(items.map((it) => it.src));
+        const activeSrcs = new Set(allPhotos.map((it) => it.src));
         deletedSrcs.forEach((src) => {
           if (!activeSrcs.has(src) && existingPaths.has(src)) {
             treeEntries.push({
@@ -1077,15 +1352,20 @@
           }
         });
 
-        const cleanJson = JSON.stringify(
-          items.map((it) => ({
-            src: it.src,
-            title: it.title.trim(),
-            scale: clampScale(it.scale)
-          })),
-          null,
-          2
-        ) + '\n';
+        const payload = {
+          version: 2,
+          albums: albums.map((alb) => ({
+            id: alb.id,
+            title: alb.title.trim(),
+            photos: alb.photos.map((it) => ({
+              src: it.src,
+              title: it.title.trim(),
+              scale: clampScale(it.scale)
+            }))
+          }))
+        };
+
+        const cleanJson = JSON.stringify(payload, null, 2) + '\n';
 
         treeEntries.push({
           path: 'photos.json',
@@ -1106,7 +1386,7 @@
         const newCommit = await ghApi('/git/commits', {
           method: 'POST',
           body: JSON.stringify({
-            message: `Update portfolio (${items.length} photos)`,
+            message: `Update portfolio (${albums.length} albums, ${allPhotos.length} photos)`,
             tree: newTree.sha,
             parents: [latestCommitSha]
           })
@@ -1119,7 +1399,7 @@
         });
 
         currentCommitSha = newCommit.sha;
-        items.forEach((it) => {
+        allPhotos.forEach((it) => {
           delete it.pendingBase64;
           delete it.previewUrl;
           delete it.sizeKb;
@@ -1139,24 +1419,42 @@
       }
     }
 
-    /* События инспектора */
+    /* События альбомов и инспектора */
+    albumTitleInput.addEventListener('input', (e) => {
+      const alb = getCurrentAlbum();
+      if (!alb) return;
+      alb.title = e.target.value;
+      markDirty(true);
+      renderAlbumsBar();
+      updateInspector();
+    });
+
+    albumLeftBtn.addEventListener('click', () => moveAlbum(-1));
+    albumRightBtn.addEventListener('click', () => moveAlbum(1));
+    albumDeleteBtn.addEventListener('click', deleteCurrentAlbum);
+
     inspTitle.addEventListener('input', (e) => {
-      const item = items[selectedIndex];
+      const item = getCurrentPhoto();
       if (!item) return;
       item.title = e.target.value;
       markDirty(true);
       updateInspector();
-      const inputInGrid = cardsGrid.querySelectorAll('.card-title-input')[selectedIndex];
+      const inputInGrid = cardsGrid.querySelectorAll('.card-title-input')[selectedPhotoIndex];
       if (inputInGrid) inputInGrid.value = item.title;
     });
 
+    inspAlbumSelect.addEventListener('change', (e) => {
+      const targetIdx = parseInt(e.target.value, 10);
+      if (Number.isInteger(targetIdx)) movePhotoToAlbum(targetIdx);
+    });
+
     function applyScale(val) {
-      const item = items[selectedIndex];
+      const item = getCurrentPhoto();
       if (!item) return;
       item.scale = clampScale(val);
       markDirty(true);
       updateInspector();
-      const pill = cardsGrid.querySelectorAll('.card-scale-pill')[selectedIndex];
+      const pill = cardsGrid.querySelectorAll('.card-scale-pill')[selectedPhotoIndex];
       if (pill) pill.textContent = `${item.scale}%`;
     }
 
@@ -1203,7 +1501,7 @@
       localStorage.removeItem(STORAGE_KEY);
       sessionStorage.removeItem(STORAGE_KEY);
       config = null;
-      items = [];
+      albums = [];
       markDirty(false);
       appView.hidden = true;
       loginView.hidden = false;
