@@ -413,7 +413,7 @@ function step(delta) {
     return;
   }
 
-  // Выход за пределы альбома -> переходим к соседнему альбому с анимацией заголовка
+  // Конец альбома -> переход к следующему/предыдущему альбому с анимацией заголовка
   const nextAlbum = currentAlbumIndex + (delta > 0 ? 1 : -1);
 
   if (nextAlbum >= 0 && nextAlbum < ALBUMS.length) {
@@ -422,11 +422,16 @@ function step(delta) {
     return;
   }
 
-  // На границах портфолио: по умолчанию останавливаемся (без бесконечной прокрутки)
-  if (LOOP_ALBUMS && ALBUMS.length > 1) {
-    const wrappedAlbum = delta > 0 ? 0 : ALBUMS.length - 1;
-    const wrappedPhoto = delta > 0 ? 0 : ALBUMS[wrappedAlbum].photos.length - 1;
-    transitionToAlbum(wrappedAlbum, wrappedPhoto);
+  // Бесконечная прокрутка по кругу с той же анимацией перехода
+  if (LOOP_ALBUMS) {
+    if (ALBUMS.length > 1) {
+      const wrappedAlbum = delta > 0 ? 0 : ALBUMS.length - 1;
+      const wrappedPhoto = delta > 0 ? 0 : ALBUMS[wrappedAlbum].photos.length - 1;
+      transitionToAlbum(wrappedAlbum, wrappedPhoto);
+    } else if (album.photos.length > 1) {
+      const wrappedPhoto = delta > 0 ? 0 : album.photos.length - 1;
+      transitionToAlbum(0, wrappedPhoto);
+    }
   }
 }
 
