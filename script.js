@@ -14,7 +14,7 @@ const FALLBACK_DATA = {
 };
 
 /* Ключевые тайминги (мс) и настройки */
-const LOOP_ALBUMS = false;            // false = без бесконечной прокрутки по кругу
+const LOOP_ALBUMS = true;            // false = без бесконечной прокрутки по кругу
 const INTRO_NAME_DELAY = 180;
 const INTRO_ROLE_DELAY = 680;
 const INTRO_WORD_ANIM_MS = 720;
@@ -320,6 +320,8 @@ function preloadNeighbors() {
     preloadSrc(album.photos[currentPhotoIndex + 1].src);
   } else if (currentAlbumIndex + 1 < ALBUMS.length) {
     preloadSrc(ALBUMS[currentAlbumIndex + 1].photos[0].src);
+  } else if (LOOP_ALBUMS && ALBUMS.length > 0) {
+    preloadSrc(ALBUMS[0].photos[0].src);
   }
 
   if (currentPhotoIndex - 1 >= 0) {
@@ -327,6 +329,9 @@ function preloadNeighbors() {
   } else if (currentAlbumIndex - 1 >= 0) {
     const prevAlb = ALBUMS[currentAlbumIndex - 1];
     preloadSrc(prevAlb.photos[prevAlb.photos.length - 1].src);
+  } else if (LOOP_ALBUMS && ALBUMS.length > 0) {
+    const lastAlb = ALBUMS[ALBUMS.length - 1];
+    preloadSrc(lastAlb.photos[lastAlb.photos.length - 1].src);
   }
 }
 
