@@ -141,14 +141,23 @@ button {
   will-change: clip-path, transform, opacity;
 }
 
-/* Во время заставки — без перехода; в фазе заголовка — ждёт плавного проявления */
+/* Скрытое состояние фото во время заставки и заголовка альбома */
 body.is-intro .stage img {
   transition: none !important;
   opacity: 0;
   transform: translateY(-10px);
 }
 
+body.is-album-out .stage img {
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 0.32s cubic-bezier(0.32, 0, 0.67, 0),
+    transform 0.32s cubic-bezier(0.32, 0, 0.67, 0);
+}
+
 body.is-hero .stage img {
+  transition: none !important;
   opacity: 0;
   transform: translateY(-10px);
 }
@@ -208,7 +217,7 @@ body.is-stage-fading .stage img {
   right: 0;
 }
 
-/* Галерея */
+/* Галерея: выравнивание по верхней линии + превью меньше на 20% */
 .gallery-overlay {
   position: fixed;
   inset: 0;
@@ -231,18 +240,43 @@ body.is-stage-fading .stage img {
 .gallery-grid {
   margin: auto;
   width: 100%;
-  max-width: 960px;
+  max-width: 768px;
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+}
+
+.gallery-album {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gallery-album-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #000000;
+  text-align: left;
+  text-shadow:
+    0 0 0.4px rgba(0, 0, 0, 0.35),
+    0 0 8px rgba(0, 0, 0, 0.14);
+}
+
+.gallery-album-grid {
+  width: 100%;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 28px;
-  align-items: center;
+  gap: 24px;
+  align-items: start;
   justify-items: center;
 }
 
 .gallery-thumb {
   width: 100%;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   padding: 0;
   background: transparent;
@@ -268,7 +302,7 @@ body.is-stage-fading .stage img {
 .gallery-thumb img {
   display: block;
   max-width: 100%;
-  max-height: calc((100dvh - 220px) / 2);
+  max-height: calc((100dvh - 220px) * 0.4);
   width: auto;
   height: auto;
   object-fit: contain;
@@ -360,7 +394,7 @@ body.is-stage-fading .stage img {
   color: var(--muted);
 }
 
-/* Нижняя панель: видна сразу под уходящим чёрным экраном */
+/* Нижняя панель: -20% размер (12px), жирный шрифт + тёмный bloom-эффект */
 .bottom-nav-wrap {
   position: fixed;
   left: 0;
@@ -378,11 +412,11 @@ body.is-stage-fading .stage img {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 14px;
-  font-size: 15px;
-  font-weight: 400;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: -0.01em;
+  letter-spacing: 0.01em;
   color: #000000;
   user-select: none;
   opacity: 1;
@@ -393,16 +427,20 @@ body.is-intro .bottom-nav {
   pointer-events: none;
 }
 
-body.is-hero .bottom-nav {
+body.is-hero .bottom-nav,
+body.is-album-out .bottom-nav {
   opacity: 1;
   pointer-events: none;
 }
 
 .nav-sep {
   display: inline-block;
-  width: 22px;
-  height: 1px;
+  width: 18px;
+  height: 1.5px;
   background: #000000;
+  box-shadow:
+    0 0 6px rgba(0, 0, 0, 0.22),
+    0 0 14px rgba(0, 0, 0, 0.1);
   pointer-events: none;
 }
 
@@ -410,14 +448,18 @@ body.is-hero .bottom-nav {
   display: inline-block;
   padding: 8px 4px;
   color: #000000;
-  font-weight: 400;
+  font-weight: 600;
+  text-shadow:
+    0 0 0.5px rgba(0, 0, 0, 0.65),
+    0 0 8px rgba(0, 0, 0, 0.24),
+    0 0 20px rgba(0, 0, 0, 0.1);
   transform-origin: center center;
   transition: opacity 0.2s ease;
   will-change: transform;
 }
 
 .nav-btn.is-active {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .nav-btn:hover {
@@ -478,7 +520,6 @@ body.is-intro .custom-cursor {
   opacity: 0 !important;
 }
 
-/* Слой 2: вылет вверх при уходе/наведении на кнопки и влёт обратно */
 .cursor-motion {
   opacity: 1;
   transform: translateY(0);
@@ -497,7 +538,6 @@ body.is-intro .custom-cursor {
     opacity 0.28s cubic-bezier(0.32, 0, 0.67, 0);
 }
 
-/* Слой 3: базовый размер заголовка 24px (в 1.5x меньше прежних 36px) */
 .cursor-scale {
   font-family: var(--font);
   font-size: 24px;
@@ -520,6 +560,9 @@ body.is-intro .custom-cursor {
   .stage-frame,
   .stage img,
   .gallery-overlay,
+  .gallery-grid,
+  .gallery-album,
+  .gallery-album-grid,
   .gallery-thumb,
   .gallery-thumb-frame,
   .gallery-thumb img,
@@ -567,12 +610,16 @@ body.is-intro .custom-cursor {
   }
 
   .gallery-grid {
+    gap: 30px;
+  }
+
+  .gallery-album-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
   }
 
   .gallery-thumb img {
-    max-height: calc((100dvh - 180px) / 3);
+    max-height: calc((100dvh - 180px) * 0.27);
   }
 
   .info-panel {
@@ -590,11 +637,11 @@ body.is-intro .custom-cursor {
   }
 
   .bottom-nav {
-    font-size: 14px;
-    gap: 12px;
+    font-size: 11.5px;
+    gap: 10px;
   }
 
   .nav-sep {
-    width: 16px;
+    width: 14px;
   }
 }
