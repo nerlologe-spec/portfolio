@@ -395,26 +395,13 @@ body.is-stage-fading .stage img {
 }
 
 /* Нижняя панель: -20% размер (12px), жирный шрифт + тёмный bloom-эффект */
-.bottom-nav-wrap {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--stage-pad-bottom);
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-
 .bottom-nav {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: 12px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 400;
   line-height: 1;
   letter-spacing: 0.01em;
   color: #000000;
@@ -438,9 +425,6 @@ body.is-album-out .bottom-nav {
   width: 18px;
   height: 1.5px;
   background: #000000;
-  box-shadow:
-    0 0 6px rgba(0, 0, 0, 0.22),
-    0 0 14px rgba(0, 0, 0, 0.1);
   pointer-events: none;
 }
 
@@ -448,18 +432,18 @@ body.is-album-out .bottom-nav {
   display: inline-block;
   padding: 8px 4px;
   color: #000000;
-  font-weight: 600;
-  text-shadow:
-    0 0 0.5px rgba(0, 0, 0, 0.65),
-    0 0 8px rgba(0, 0, 0, 0.24),
-    0 0 20px rgba(0, 0, 0, 0.1);
+  font-weight: 400;
   transform-origin: center center;
   transition: opacity 0.2s ease;
   will-change: transform;
 }
 
+#info-toggle {
+  font-weight: 600;
+}
+
 .nav-btn.is-active {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .nav-btn:hover {
