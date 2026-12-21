@@ -3,8 +3,8 @@
   "albums": [
     {
       "id": "alb-mxx2x1jp-hc65c",
-      "slug": "seyan-yuan",
-      "title": "Сёян-юан",
+      "slug": "bverse",
+      "title": "Ӧbverse",
       "photos": [
         {
           "src": "images/p-1797523731275-gcxp.jpg",
@@ -30,6 +30,12 @@
           "scale": 85
         }
       ]
+    },
+    {
+      "id": "alb-mxxnq6sy-p0xea",
+      "slug": "seyan-yuan",
+      "title": "Сёян-юан",
+      "photos": []
     }
   ]
 }
