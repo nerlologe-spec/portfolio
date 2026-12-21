@@ -658,17 +658,14 @@ body.is-intro .custom-cursor {
     max-width: calc((100% - (var(--spread-gap, 24px) * 0.5)) / 2);
   }
 
+  .gallery-overlay {
+    --catalog-cols: 4;
+    padding: 28px 16px var(--stage-pad-bottom);
+  }
+
   .gallery-grid {
-    gap: 30px;
-  }
-
-  .gallery-album-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-
-  .gallery-thumb img {
-    max-height: calc((100dvh - 180px) * 0.27);
+    column-gap: 12px;
+    row-gap: 16px;
   }
 
   .info-panel {
