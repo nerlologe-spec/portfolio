@@ -1,41 +1,44 @@
 const FALLBACK_DATA = {
-  version: 2,
+  version: 3,
   albums: [
     {
       id: 'default',
+      slug: 'selected',
       title: 'Selected',
       photos: [
-        { src: 'images/01.jpg', title: '', scale: 100 },
-        { src: 'images/02.jpg', title: '', scale: 100 },
-        { src: 'images/03.jpg', title: '', scale: 100 }
+        { src: 'images/01.jpg', scale: 100 },
+        { src: 'images/02.jpg', scale: 100 },
+        { src: 'images/03.jpg', scale: 100 }
       ]
     }
   ]
 };
 
 /* Ключевые тайминги (мс) и настройки */
-const LOOP_ALBUMS = true;             // Бесконечная прокрутка по кругу с анимацией на стыках альбомов
+const LOOP_ALBUMS = true;             // Бесконечная прокрутка с анимацией на стыке альбомов
 const INTRO_NAME_DELAY = 180;
 const INTRO_ROLE_DELAY = 680;
 const INTRO_WORD_ANIM_MS = 720;
 const INTRO_HOLD_AFTER_TEXT = 1300;   // Пауза после появления текста на заставке
-const HERO_HOLD_MS = 950;             // Пауза заголовка альбома при первом входе
-const ALBUM_HERO_HOLD_MS = 750;       // Пауза заголовка при переходе на новый альбом
+const HERO_HOLD_MS = 950;             // Пауза заголовка при первом входе
+const ALBUM_HERO_HOLD_MS = 750;       // Пауза заголовка при смене альбома
 const MORPH_DURATION_MS = 1050;       // Сжатие заголовка в курсор при входе
 const ALBUM_MORPH_DURATION_MS = 920;  // Сжатие заголовка при смене альбома
 const PHOTO_REVEAL_DELAY_MS = 220;    // Старт проявления фото после начала сжатия
 const CURSOR_RETURN_DELAY = 350;      // Задержка при возврате мыши из-за пределов окна
 const NORMAL_CURSOR_SCALE = 16 / 24;  // 16px из базовых 24px
 
-let ALBUMS = []; // [{ id, title, photos: [{ src, title, scale }] }]
+let ALBUMS = []; // [{ id, slug, title, photos: [{ type, src, src2?, scale, gap }] }]
 
 const introEl = document.getElementById('intro');
 const introNameEl = document.getElementById('intro-name');
 const introRoleEl = document.getElementById('intro-role');
-const photoEl = document.getElementById('photo');
-const errorEl = document.getElementById('photo-error');
 const stageEl = document.getElementById('stage');
 const stageFrameEl = document.getElementById('stage-frame');
+const stageSpreadEl = document.getElementById('stage-spread');
+const photoEl = document.getElementById('photo');
+const photoEl2 = document.getElementById('photo-2');
+const errorEl = document.getElementById('photo-error');
 const zonePrev = document.getElementById('zone-prev');
 const zoneNext = document.getElementById('zone-next');
 const galleryOverlay = document.getElementById('gallery-overlay');
@@ -43,6 +46,7 @@ const galleryGrid = document.getElementById('gallery-grid');
 const infoOverlay = document.getElementById('info-overlay');
 const infoPanel = document.getElementById('info-panel');
 const bottomNav = document.getElementById('bottom-nav');
+const mobileCaptionEl = document.getElementById('mobile-caption');
 const galleryToggle = document.getElementById('gallery-toggle');
 const infoToggle = document.getElementById('info-toggle');
 const cursorEl = document.getElementById('cursor');
@@ -59,6 +63,7 @@ let isGalleryOpen = false;
 let isInfoOpen = false;
 let isTransitioning = false;
 let cursorOverrideText = null;
+let hasNavigatedMobile = false;
 
 let cursorX = window.innerWidth / 2;
 let cursorY = window.innerHeight / 2;
@@ -71,7 +76,6 @@ let needsFirstCatchup = false;
 let catchupActive = false;
 let catchupRaf = 0;
 let returnTimer = null;
-let cursorSwapTimer = null;
 
 let wheelLocked = false;
 let wheelReleaseTimer = null;
@@ -90,6 +94,32 @@ function clampScale(value) {
   return Math.min(100, Math.max(35, Math.round(num)));
 }
 
+function clampGap(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 24;
+  return Math.min(80, Math.max(0, Math.round(num)));
+}
+
+/* Транслитерация и генерация читаемых ссылок (#birds, #ptitsy) */
+const CYRILLIC_MAP = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z',
+  и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r',
+  с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch',
+  ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya'
+};
+
+function slugify(text, fallback = 'album') {
+  const raw = String(text || '')
+    .trim()
+    .toLowerCase()
+    .split('')
+    .map((ch) => (ch in CYRILLIC_MAP ? CYRILLIC_MAP[ch] : ch))
+    .join('')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return raw || fallback;
+}
+
 function normalizePortfolioData(raw) {
   let rawAlbums = [];
 
@@ -99,18 +129,38 @@ function normalizePortfolioData(raw) {
     rawAlbums = raw.albums;
   }
 
+  const usedSlugs = new Set();
+
   return rawAlbums
     .map((alb, idx) => {
       const photos = (Array.isArray(alb.photos) ? alb.photos : [])
         .filter((p) => p && typeof p.src === 'string' && p.src.trim())
-        .map((p) => ({
-          src: p.src.trim(),
-          title: typeof p.title === 'string' ? p.title.trim() : '',
-          scale: clampScale(p.scale)
-        }));
+        .map((p) => {
+          const src = p.src.trim();
+          const src2 = typeof p.src2 === 'string' && p.src2.trim() ? p.src2.trim() : '';
+          const isDiptych = (p.type === 'diptych' || Boolean(src2)) && Boolean(src2);
+          return {
+            type: isDiptych ? 'diptych' : 'single',
+            src,
+            src2: isDiptych ? src2 : '',
+            scale: clampScale(p.scale),
+            gap: clampGap(p.gap)
+          };
+        });
+
+      const title = typeof alb.title === 'string' ? alb.title.trim() : '';
+      const baseSlug = slugify(alb.slug || title, `album-${idx + 1}`);
+      let slug = baseSlug;
+      let suffix = 2;
+      while (usedSlugs.has(slug)) {
+        slug = `${baseSlug}-${suffix++}`;
+      }
+      usedSlugs.add(slug);
+
       return {
         id: typeof alb.id === 'string' && alb.id ? alb.id : `album-${idx + 1}`,
-        title: typeof alb.title === 'string' ? alb.title.trim() : '',
+        slug,
+        title,
         photos
       };
     })
@@ -147,9 +197,21 @@ function getStageCenter() {
   };
 }
 
-function getInitialPosition() {
-  const hash = window.location.hash;
-  const pairMatch = hash.match(/^#(\d+)-(\d+)$/);
+/* Разбор читаемых ссылок (#birds, #birds/03) + обратная совместимость (#01-02, #02) */
+function parsePositionFromHash(hashStr) {
+  const clean = decodeURIComponent(String(hashStr || '').replace(/^#\/?/, '').trim());
+  if (!clean || !ALBUMS.length) return { albumIndex: 0, photoIndex: 0 };
+
+  const slugParts = clean.split('/');
+  const slugCandidate = slugParts[0].toLowerCase();
+  const bySlug = ALBUMS.findIndex((a) => a.slug === slugCandidate);
+  if (bySlug !== -1) {
+    const p = slugParts[1] ? parseInt(slugParts[1], 10) - 1 : 0;
+    const safeP = Number.isInteger(p) && p >= 0 && p < ALBUMS[bySlug].photos.length ? p : 0;
+    return { albumIndex: bySlug, photoIndex: safeP };
+  }
+
+  const pairMatch = clean.match(/^(\d+)-(\d+)$/);
   if (pairMatch) {
     const a = parseInt(pairMatch[1], 10) - 1;
     const p = parseInt(pairMatch[2], 10) - 1;
@@ -158,8 +220,8 @@ function getInitialPosition() {
     }
   }
 
-  const singleMatch = hash.match(/^#(\d+)$/);
-  if (singleMatch && ALBUMS.length > 0) {
+  const singleMatch = clean.match(/^(\d+)$/);
+  if (singleMatch) {
     const p = parseInt(singleMatch[1], 10) - 1;
     if (p >= 0 && p < ALBUMS[0].photos.length) {
       return { albumIndex: 0, photoIndex: p };
@@ -171,56 +233,47 @@ function getInitialPosition() {
 
 function syncHash() {
   if (window.location.protocol === 'file:' || !ALBUMS.length) return;
+  const album = ALBUMS[currentAlbumIndex];
+  if (!album) return;
   try {
-    const h = ALBUMS.length > 1
-      ? `#${formatNum(currentAlbumIndex + 1)}-${formatNum(currentPhotoIndex + 1)}`
-      : `#${formatNum(currentPhotoIndex + 1)}`;
-    history.replaceState(null, '', h);
+    const hash = currentPhotoIndex === 0
+      ? `#${album.slug}`
+      : `#${album.slug}/${formatNum(currentPhotoIndex + 1)}`;
+    if (window.location.hash !== hash) {
+      history.replaceState(null, '', hash);
+    }
   } catch (_) {}
 }
 
-/* Текст рабочего курсора: строго без названия альбома */
-function getCursorLabel(albumIndex, photoIndex) {
+/* Единая подпись для анимации, курсора и мобильной строки: только название альбома + счётчик */
+function getSlideLabel(albumIndex, photoIndex) {
   const album = ALBUMS[albumIndex];
-  if (!album) return '';
-  const item = album.photos[photoIndex];
-  if (!item) return '';
-
+  if (!album || !album.photos[photoIndex]) return '';
   const number = `${formatNum(photoIndex + 1)}/${formatNum(album.photos.length)}`;
-  return item.title ? `${item.title} - ${number}` : number;
+  return album.title ? `${album.title} - ${number}` : number;
 }
 
-/* Крупный заголовок в центре: название альбома (проигрывается только на входе и стыке серий) */
-function getAlbumHeroLabel(albumIndex, photoIndex) {
-  const album = ALBUMS[albumIndex];
-  if (album && album.title) return album.title;
-  return getCursorLabel(albumIndex, photoIndex);
-}
-
-function cancelCursorSwap() {
-  if (cursorSwapTimer) {
-    clearTimeout(cursorSwapTimer);
-    cursorSwapTimer = null;
-  }
-  cursorTextEl.style.opacity = '';
-}
-
-function swapCursorToPhotoLabel() {
-  cancelCursorSwap();
-  const targetLabel = getCursorLabel(currentAlbumIndex, currentPhotoIndex);
-  if (cursorTextEl.textContent === targetLabel) {
-    syncCursorSuppression();
+function updateMobileCaption() {
+  if (!mobileCaptionEl) return;
+  const label = getSlideLabel(currentAlbumIndex, currentPhotoIndex);
+  if (!label) {
+    mobileCaptionEl.textContent = '';
     return;
   }
 
-  cursorTextEl.style.opacity = '0';
-  cursorSwapTimer = setTimeout(() => {
-    cursorSwapTimer = null;
-    if (bootPhase === 'ready') {
-      updateCursorLabel();
-    }
-    cursorTextEl.style.opacity = '';
-  }, 160);
+  const totalSlides = ALBUMS.reduce((sum, a) => sum + a.photos.length, 0);
+  if (!hasNavigatedMobile && totalSlides > 1) {
+    mobileCaptionEl.innerHTML = `${escapeHtml(label)} <span class="mobile-caption-hint">· Swipe</span>`;
+  } else {
+    mobileCaptionEl.textContent = label;
+  }
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function setCursorPosition(x, y) {
@@ -324,7 +377,7 @@ function syncCursorSuppression() {
 
 function updateCursorLabel() {
   if (bootPhase !== 'ready') {
-    cursorTextEl.textContent = getAlbumHeroLabel(currentAlbumIndex, currentPhotoIndex);
+    cursorTextEl.textContent = getSlideLabel(currentAlbumIndex, currentPhotoIndex);
     return;
   }
 
@@ -333,15 +386,21 @@ function updateCursorLabel() {
   } else if (isGalleryOpen || isInfoOpen) {
     cursorTextEl.textContent = 'Close';
   } else {
-    cursorTextEl.textContent = getCursorLabel(currentAlbumIndex, currentPhotoIndex);
+    cursorTextEl.textContent = getSlideLabel(currentAlbumIndex, currentPhotoIndex);
   }
   syncCursorSuppression();
 }
 
-function preloadSrc(src) {
-  if (!src) return;
-  const img = new Image();
-  img.src = src;
+function preloadSlide(slide) {
+  if (!slide) return;
+  if (slide.src) {
+    const img1 = new Image();
+    img1.src = slide.src;
+  }
+  if (slide.type === 'diptych' && slide.src2) {
+    const img2 = new Image();
+    img2.src = slide.src2;
+  }
 }
 
 function preloadNeighbors() {
@@ -349,22 +408,46 @@ function preloadNeighbors() {
   if (!album) return;
 
   if (currentPhotoIndex + 1 < album.photos.length) {
-    preloadSrc(album.photos[currentPhotoIndex + 1].src);
+    preloadSlide(album.photos[currentPhotoIndex + 1]);
   } else if (currentAlbumIndex + 1 < ALBUMS.length) {
-    preloadSrc(ALBUMS[currentAlbumIndex + 1].photos[0].src);
+    preloadSlide(ALBUMS[currentAlbumIndex + 1].photos[0]);
   } else if (LOOP_ALBUMS && ALBUMS.length > 0) {
-    preloadSrc(ALBUMS[0].photos[0].src);
+    preloadSlide(ALBUMS[0].photos[0]);
   }
 
   if (currentPhotoIndex - 1 >= 0) {
-    preloadSrc(album.photos[currentPhotoIndex - 1].src);
+    preloadSlide(album.photos[currentPhotoIndex - 1]);
   } else if (currentAlbumIndex - 1 >= 0) {
     const prevAlb = ALBUMS[currentAlbumIndex - 1];
-    preloadSrc(prevAlb.photos[prevAlb.photos.length - 1].src);
+    preloadSlide(prevAlb.photos[prevAlb.photos.length - 1]);
   } else if (LOOP_ALBUMS && ALBUMS.length > 0) {
     const lastAlb = ALBUMS[ALBUMS.length - 1];
-    preloadSrc(lastAlb.photos[lastAlb.photos.length - 1].src);
+    preloadSlide(lastAlb.photos[lastAlb.photos.length - 1]);
   }
+}
+
+function waitForSpreadImages(callback, timeoutMs = 260) {
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    callback();
+  };
+
+  const imgs = photoEl2.hidden ? [photoEl] : [photoEl, photoEl2];
+  const tasks = imgs.map((img) => {
+    if (typeof img.decode === 'function') {
+      return img.decode().catch(() => {});
+    }
+    if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      img.addEventListener('load', resolve, { once: true });
+      img.addEventListener('error', resolve, { once: true });
+    });
+  });
+
+  Promise.all(tasks).then(finish);
+  setTimeout(finish, timeoutMs);
 }
 
 function render() {
@@ -372,31 +455,48 @@ function render() {
   const item = album && album.photos[currentPhotoIndex];
 
   if (!item) {
-    photoEl.hidden = true;
+    stageSpreadEl.hidden = true;
     errorEl.hidden = false;
     errorEl.textContent = 'Нет загруженных фотографий.';
     updateCursorLabel();
+    updateMobileCaption();
     return;
   }
 
   const scale = clampScale(item.scale);
+  const isDiptych = item.type === 'diptych' && Boolean(item.src2);
+  const altBase = album.title || `Photograph ${currentPhotoIndex + 1}`;
 
   errorEl.hidden = true;
+  stageSpreadEl.hidden = false;
+  stageSpreadEl.classList.toggle('is-diptych', isDiptych);
+  stageSpreadEl.style.setProperty('--photo-scale', `${scale}%`);
+  stageSpreadEl.style.setProperty('--spread-gap', `${clampGap(item.gap)}px`);
+
   photoEl.hidden = false;
-  photoEl.style.setProperty('--photo-scale', `${scale}%`);
   photoEl.src = item.src;
-  photoEl.alt = item.title || album.title || `Photograph ${currentPhotoIndex + 1}`;
+  photoEl.alt = isDiptych ? `${altBase} (left)` : altBase;
+
+  if (isDiptych) {
+    photoEl2.hidden = false;
+    photoEl2.src = item.src2;
+    photoEl2.alt = `${altBase} (right)`;
+  } else {
+    photoEl2.hidden = true;
+    photoEl2.removeAttribute('src');
+    photoEl2.alt = '';
+  }
 
   syncHash();
   updateCursorLabel();
+  updateMobileCaption();
   preloadNeighbors();
 }
 
-/* Переход к другому альбому: название нового альбома в центре -> сжатие в курсор */
+/* Переход к другому альбому: крупное «Название альбома - 01/06» -> сжатие в курсор */
 function transitionToAlbum(targetAlbumIndex, targetPhotoIndex) {
   if (bootPhase !== 'ready' || isTransitioning) return;
 
-  cancelCursorSwap();
   bootPhase = 'album-out';
   isTransitioning = true;
   stopCatchup();
@@ -436,17 +536,15 @@ function step(delta) {
   const album = ALBUMS[currentAlbumIndex];
   if (!album) return;
 
-  cancelCursorSwap();
+  hasNavigatedMobile = true;
   const nextPhoto = currentPhotoIndex + delta;
 
-  // Внутри текущего альбома — мгновенное перелистывание
   if (nextPhoto >= 0 && nextPhoto < album.photos.length) {
     currentPhotoIndex = nextPhoto;
     render();
     return;
   }
 
-  // Конец альбома -> переход к следующему/предыдущему альбому с анимацией заголовка
   const nextAlbum = currentAlbumIndex + (delta > 0 ? 1 : -1);
 
   if (nextAlbum >= 0 && nextAlbum < ALBUMS.length) {
@@ -455,7 +553,6 @@ function step(delta) {
     return;
   }
 
-  // Бесконечная прокрутка по кругу с анимацией перехода
   if (LOOP_ALBUMS) {
     if (ALBUMS.length > 1) {
       const wrappedAlbum = delta > 0 ? 0 : ALBUMS.length - 1;
@@ -488,24 +585,33 @@ function buildGallery() {
     rowGrid.className = 'gallery-album-grid';
 
     album.photos.forEach((photo, photoIndex) => {
+      const isDiptych = photo.type === 'diptych' && Boolean(photo.src2);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'gallery-thumb';
-      btn.setAttribute('aria-label', getCursorLabel(albumIndex, photoIndex));
+      btn.setAttribute('aria-label', getSlideLabel(albumIndex, photoIndex));
 
       const frame = document.createElement('span');
-      frame.className = 'gallery-thumb-frame';
+      frame.className = 'gallery-thumb-frame' + (isDiptych ? ' is-diptych' : '');
 
       const img = document.createElement('img');
       img.src = photo.src;
-      img.alt = photo.title || album.title || `Photograph ${photoIndex + 1}`;
+      img.alt = album.title || `Photograph ${photoIndex + 1}`;
       img.loading = 'lazy';
-
       frame.appendChild(img);
+
+      if (isDiptych) {
+        const img2 = document.createElement('img');
+        img2.src = photo.src2;
+        img2.alt = album.title || `Photograph ${photoIndex + 1} (right)`;
+        img2.loading = 'lazy';
+        frame.appendChild(img2);
+      }
+
       btn.appendChild(frame);
 
       btn.addEventListener('mouseenter', () => {
-        cursorOverrideText = getCursorLabel(albumIndex, photoIndex);
+        cursorOverrideText = getSlideLabel(albumIndex, photoIndex);
         updateCursorLabel();
       });
 
@@ -516,6 +622,7 @@ function buildGallery() {
 
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
+        hasNavigatedMobile = true;
         closeGallery(albumIndex, photoIndex);
       });
 
@@ -550,7 +657,6 @@ function openGallery() {
   if (bootPhase !== 'ready' || isTransitioning || isGalleryOpen) return;
   if (isInfoOpen) resetInfoImmediate();
 
-  cancelCursorSwap();
   isGalleryOpen = true;
   cursorOverrideText = null;
   updateNavButtons();
@@ -569,7 +675,6 @@ function openGallery() {
 function closeGallery(targetAlbumIndex, targetPhotoIndex) {
   if (bootPhase !== 'ready' || isTransitioning || !isGalleryOpen) return;
   isTransitioning = true;
-  cancelCursorSwap();
 
   const isSelectingPhoto = typeof targetAlbumIndex === 'number' && typeof targetPhotoIndex === 'number';
   isGalleryOpen = false;
@@ -596,44 +701,29 @@ function closeGallery(targetAlbumIndex, targetPhotoIndex) {
   setTimeout(() => {
     galleryOverlay.hidden = true;
 
-    photoEl.classList.remove('is-flowing');
-    photoEl.classList.add('is-flow-prep');
+    stageSpreadEl.classList.remove('is-flowing');
+    stageSpreadEl.classList.add('is-flow-prep');
     document.body.classList.remove('is-gallery-open', 'is-stage-fading');
 
     currentAlbumIndex = targetAlbumIndex;
     currentPhotoIndex = targetPhotoIndex;
     render();
 
-    let started = false;
-    const startFlow = () => {
-      if (started) return;
-      started = true;
-
-      void photoEl.offsetWidth;
-
+    waitForSpreadImages(() => {
+      void stageSpreadEl.offsetWidth;
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          photoEl.classList.remove('is-flow-prep');
-          photoEl.classList.add('is-flowing');
+          stageSpreadEl.classList.remove('is-flow-prep');
+          stageSpreadEl.classList.add('is-flowing');
 
           setTimeout(() => {
-            photoEl.classList.remove('is-flowing');
+            stageSpreadEl.classList.remove('is-flowing');
             isTransitioning = false;
             updateCursorLabel();
           }, 1650);
         });
       });
-    };
-
-    if (typeof photoEl.decode === 'function') {
-      photoEl.decode().then(startFlow).catch(startFlow);
-      setTimeout(startFlow, 220);
-    } else if (photoEl.complete && photoEl.naturalWidth > 0) {
-      startFlow();
-    } else {
-      photoEl.addEventListener('load', startFlow, { once: true });
-      setTimeout(startFlow, 220);
-    }
+    }, 240);
   }, 340);
 }
 
@@ -641,7 +731,6 @@ function openInfo() {
   if (bootPhase !== 'ready' || isTransitioning || isInfoOpen) return;
   if (isGalleryOpen) resetGalleryImmediate();
 
-  cancelCursorSwap();
   isInfoOpen = true;
   cursorOverrideText = null;
   updateNavButtons();
@@ -658,7 +747,6 @@ function openInfo() {
 function closeInfo() {
   if (bootPhase !== 'ready' || isTransitioning || !isInfoOpen) return;
   isTransitioning = true;
-  cancelCursorSwap();
 
   infoOverlay.classList.remove('is-open');
   document.body.classList.remove('is-info-open');
@@ -673,10 +761,9 @@ function closeInfo() {
   }, 460);
 }
 
-/* Фаза 2: Название альбома (24px) стоит точно на месте будущего фото */
+/* Фаза 2: «Название альбома - 01/06» (24px) стоит в центре фото-зоны */
 function enterHeroPhase() {
   if (bootPhase !== 'intro') return;
-  cancelCursorSwap();
   bootPhase = 'hero';
 
   document.body.classList.remove('is-intro');
@@ -694,7 +781,7 @@ function enterHeroPhase() {
   }, HERO_HOLD_MS);
 }
 
-/* Фаза 3: Заголовок сжимается до 16px, перетекает в курсор и сменяется на подпись/счётчик кадра */
+/* Фаза 3: Заголовок плавно сжимается до 16px и без смены текста становится курсором */
 function startHeroMorph(durationMs = MORPH_DURATION_MS) {
   if (bootPhase !== 'hero') return;
   bootPhase = 'morphing';
@@ -714,12 +801,7 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
   };
 
   setTimeout(() => {
-    if (typeof photoEl.decode === 'function') {
-      photoEl.decode().then(revealPhoto).catch(revealPhoto);
-      setTimeout(revealPhoto, 260);
-    } else {
-      revealPhoto();
-    }
+    waitForSpreadImages(revealPhoto, 260);
   }, PHOTO_REVEAL_DELAY_MS);
 
   const startTime = performance.now();
@@ -759,6 +841,8 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
     revealPhoto();
     bootPhase = 'ready';
     isTransitioning = false;
+    updateCursorLabel();
+    updateMobileCaption();
 
     if (isTouchOnly) {
       setTimeout(() => {
@@ -766,8 +850,6 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
       }, 240);
       return;
     }
-
-    swapCursorToPhotoLabel();
 
     if (hasPointer && isPointerInside) {
       const dist = Math.hypot(pointerX - cursorX, pointerY - cursorY);
@@ -831,7 +913,7 @@ async function loadPhotos() {
     ALBUMS = window.location.protocol === 'file:' ? normalizePortfolioData(FALLBACK_DATA) : [];
   }
 
-  const pos = getInitialPosition();
+  const pos = parsePositionFromHash(window.location.hash);
   currentAlbumIndex = pos.albumIndex;
   currentPhotoIndex = pos.photoIndex;
   buildGallery();
@@ -839,13 +921,32 @@ async function loadPhotos() {
   render();
 }
 
-photoEl.addEventListener('error', () => {
-  const album = ALBUMS[currentAlbumIndex];
-  const item = album && album.photos[currentPhotoIndex];
-  if (!item) return;
-  photoEl.hidden = true;
+function handleImgError(imgEl) {
+  if (imgEl.hidden || !imgEl.getAttribute('src')) return;
+  stageSpreadEl.hidden = true;
   errorEl.hidden = false;
-  errorEl.textContent = `Файл не найден: ${item.src}`;
+  errorEl.textContent = `Файл не найден: ${imgEl.getAttribute('src')}`;
+}
+
+photoEl.addEventListener('error', () => handleImgError(photoEl));
+photoEl2.addEventListener('error', () => handleImgError(photoEl2));
+
+window.addEventListener('hashchange', () => {
+  if (!ALBUMS.length) return;
+  const pos = parsePositionFromHash(window.location.hash);
+  if (pos.albumIndex === currentAlbumIndex && pos.photoIndex === currentPhotoIndex) return;
+
+  if (isGalleryOpen) resetGalleryImmediate();
+  if (isInfoOpen) resetInfoImmediate();
+  updateNavButtons();
+
+  if (bootPhase === 'ready' && !isTransitioning && pos.albumIndex !== currentAlbumIndex) {
+    transitionToAlbum(pos.albumIndex, pos.photoIndex);
+  } else {
+    currentAlbumIndex = pos.albumIndex;
+    currentPhotoIndex = pos.photoIndex;
+    render();
+  }
 });
 
 function handlePointerLeave() {
