@@ -1,38 +1,32 @@
 {
-  "version": 2,
+  "version": 3,
   "albums": [
     {
       "id": "alb-mxx2x1jp-hc65c",
-      "title": "Portrets",
+      "slug": "newest",
+      "title": "Newest",
       "photos": [
         {
           "src": "images/p-1797523731275-gcxp.jpg",
-          "title": "Sofia",
           "scale": 100
         },
         {
+          "type": "diptych",
           "src": "images/p-1797523741001-7hl9.jpg",
-          "title": "Vanya",
-          "scale": 95
-        },
-        {
-          "src": "images/p-1797523752453-v46c.jpg",
-          "title": "Birds",
-          "scale": 80
+          "src2": "images/p-1797523747801-8aor.jpg",
+          "scale": 90,
+          "gap": 12
         },
         {
           "src": "images/p-1797523757770-tshw.jpg",
-          "title": "Aline",
           "scale": 90
         },
         {
-          "src": "images/p-1797523747801-8aor.jpg",
-          "title": "Margo",
-          "scale": 90
+          "src": "images/p-1797523752453-v46c.jpg",
+          "scale": 80
         },
         {
           "src": "images/p-1797705548211-oluc.jpg",
-          "title": "Lome",
           "scale": 85
         }
       ]
