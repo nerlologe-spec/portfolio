@@ -432,7 +432,7 @@ body.is-album-out .bottom-nav {
 .nav-sep {
   display: inline-block;
   width: 18px;
-  height: 1.5px;
+  height: 1px;
   background: #000000;
   pointer-events: none;
 }
@@ -448,11 +448,11 @@ body.is-album-out .bottom-nav {
 }
 
 #info-toggle {
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .nav-btn.is-active {
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .nav-btn:hover {
