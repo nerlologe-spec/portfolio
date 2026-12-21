@@ -568,69 +568,62 @@ function step(delta) {
 function buildGallery() {
   galleryGrid.innerHTML = '';
   const fragment = document.createDocumentFragment();
-  const showAlbumTitles = ALBUMS.length > 1;
 
   ALBUMS.forEach((album, albumIndex) => {
-    const section = document.createElement('div');
-    section.className = 'gallery-album';
-
-    if (showAlbumTitles && album.title) {
-      const heading = document.createElement('div');
-      heading.className = 'gallery-album-title';
-      heading.textContent = album.title;
-      section.appendChild(heading);
-    }
-
-    const rowGrid = document.createElement('div');
-    rowGrid.className = 'gallery-album-grid';
-
     album.photos.forEach((photo, photoIndex) => {
       const isDiptych = photo.type === 'diptych' && Boolean(photo.src2);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'gallery-thumb';
-      btn.setAttribute('aria-label', getSlideLabel(albumIndex, photoIndex));
+      const sources = isDiptych ? [photo.src, photo.src2] : [photo.src];
+      const spreadKey = isDiptych ? `${albumIndex}-${photoIndex}` : '';
 
-      const frame = document.createElement('span');
-      frame.className = 'gallery-thumb-frame' + (isDiptych ? ' is-diptych' : '');
+      sources.forEach((src, partIndex) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gallery-thumb';
+        btn.setAttribute('aria-label', getSlideLabel(albumIndex, photoIndex));
+        if (spreadKey) btn.dataset.spread = spreadKey;
 
-      const img = document.createElement('img');
-      img.src = photo.src;
-      img.alt = album.title || `Photograph ${photoIndex + 1}`;
-      img.loading = 'lazy';
-      frame.appendChild(img);
+        const frame = document.createElement('span');
+        frame.className = 'gallery-thumb-frame';
 
-      if (isDiptych) {
-        const img2 = document.createElement('img');
-        img2.src = photo.src2;
-        img2.alt = album.title || `Photograph ${photoIndex + 1} (right)`;
-        img2.loading = 'lazy';
-        frame.appendChild(img2);
-      }
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = album.title
+          ? `${album.title}${isDiptych ? ` (${partIndex === 0 ? 'left' : 'right'})` : ''}`
+          : `Photograph ${photoIndex + 1}`;
+        img.loading = 'lazy';
 
-      btn.appendChild(frame);
+        frame.appendChild(img);
+        btn.appendChild(frame);
 
-      btn.addEventListener('mouseenter', () => {
-        cursorOverrideText = getSlideLabel(albumIndex, photoIndex);
-        updateCursorLabel();
+        btn.addEventListener('mouseenter', () => {
+          cursorOverrideText = getSlideLabel(albumIndex, photoIndex);
+          updateCursorLabel();
+          if (spreadKey) {
+            galleryGrid.querySelectorAll(`[data-spread="${spreadKey}"]`).forEach((el) => {
+              el.classList.add('is-pair-hover');
+            });
+          }
+        });
+
+        btn.addEventListener('mouseleave', () => {
+          cursorOverrideText = null;
+          updateCursorLabel();
+          if (spreadKey) {
+            galleryGrid.querySelectorAll(`[data-spread="${spreadKey}"]`).forEach((el) => {
+              el.classList.remove('is-pair-hover');
+            });
+          }
+        });
+
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          hasNavigatedMobile = true;
+          closeGallery(albumIndex, photoIndex);
+        });
+
+        fragment.appendChild(btn);
       });
-
-      btn.addEventListener('mouseleave', () => {
-        cursorOverrideText = null;
-        updateCursorLabel();
-      });
-
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        hasNavigatedMobile = true;
-        closeGallery(albumIndex, photoIndex);
-      });
-
-      rowGrid.appendChild(btn);
     });
-
-    section.appendChild(rowGrid);
-    fragment.appendChild(section);
   });
 
   galleryGrid.appendChild(fragment);
