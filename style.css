@@ -104,7 +104,7 @@ button {
   transform: translateY(0);
 }
 
-/* Основной экран с 1 фотографией */
+/* Основной экран (одиночный кадр или книжный разворот-диптих) */
 .stage {
   position: relative;
   width: 100vw;
@@ -124,14 +124,13 @@ button {
   justify-content: center;
 }
 
-.stage img {
-  max-width: var(--photo-scale, 100%);
-  max-height: var(--photo-scale, 100%);
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  display: block;
-  -webkit-user-drag: none;
+.stage-spread {
+  width: var(--photo-scale, 100%);
+  height: var(--photo-scale, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
   opacity: 1;
   clip-path: inset(0 0 0 0);
   transform: translateY(0);
@@ -141,13 +140,33 @@ button {
   will-change: clip-path, transform, opacity;
 }
 
-body.is-intro .stage img {
+.stage-spread.is-diptych {
+  gap: var(--spread-gap, 24px);
+}
+
+.stage-photo {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  object-fit: contain;
+  display: block;
+  -webkit-user-drag: none;
+}
+
+.stage-spread.is-diptych .stage-photo {
+  max-width: calc((100% - var(--spread-gap, 24px)) / 2);
+  max-height: 100%;
+}
+
+body.is-intro .stage-spread {
   transition: none !important;
   opacity: 0;
   transform: translateY(-10px);
 }
 
-body.is-album-out .stage img {
+body.is-album-out .stage-spread {
   opacity: 0;
   transform: translateY(-8px);
   transition:
@@ -155,36 +174,36 @@ body.is-album-out .stage img {
     transform 0.32s cubic-bezier(0.32, 0, 0.67, 0);
 }
 
-body.is-hero .stage img {
+body.is-hero .stage-spread {
   transition: none !important;
   opacity: 0;
   transform: translateY(-10px);
 }
 
-body.is-gallery-open .stage img {
+body.is-gallery-open .stage-spread {
   transition: opacity 0.42s cubic-bezier(0.25, 0.1, 0.25, 1);
   opacity: 0.12;
 }
 
-body.is-info-open .stage img {
+body.is-info-open .stage-spread {
   transition: opacity 0.42s cubic-bezier(0.25, 0.1, 0.25, 1);
   opacity: 0.30;
 }
 
-body.is-stage-fading .stage img {
+body.is-stage-fading .stage-spread {
   opacity: 0;
   transition: opacity 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
-/* Вытекание фото сверху вниз при выборе из Gallery */
-.stage img.is-flow-prep {
+/* Вытекание кадра/разворота сверху вниз при выборе из Catalog */
+.stage-spread.is-flow-prep {
   transition: none !important;
   opacity: 1;
   clip-path: inset(0 0 100% 0);
   transform: translateY(-18px);
 }
 
-.stage img.is-flowing {
+.stage-spread.is-flowing {
   opacity: 1;
   clip-path: inset(0 0 0 0);
   transform: translateY(0);
@@ -216,7 +235,7 @@ body.is-stage-fading .stage img {
   right: 0;
 }
 
-/* Галерея: выравнивание по верхней линии + превью меньше на 20% */
+/* Каталог: выравнивание по верхней линии + поддержка парных превью диптихов */
 .gallery-overlay {
   position: fixed;
   inset: 0;
@@ -281,8 +300,15 @@ body.is-stage-fading .stage img {
 .gallery-thumb-frame {
   position: relative;
   display: inline-flex;
+  align-items: flex-start;
+  justify-content: center;
   max-width: 100%;
   line-height: 0;
+}
+
+.gallery-thumb-frame.is-diptych {
+  gap: 4px;
+  width: 100%;
 }
 
 .gallery-thumb-frame::after {
@@ -301,8 +327,13 @@ body.is-stage-fading .stage img {
   max-height: calc((100dvh - 220px) * 0.4);
   width: auto;
   height: auto;
+  min-width: 0;
   object-fit: contain;
   -webkit-user-drag: none;
+}
+
+.gallery-thumb-frame.is-diptych img {
+  max-width: calc(50% - 2px);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -390,7 +421,7 @@ body.is-stage-fading .stage img {
   color: var(--muted);
 }
 
-/* Нижняя панель: обёртка + кнопки без glow */
+/* Нижняя панель + мобильная подпись */
 .bottom-nav-wrap {
   position: fixed;
   left: 0;
@@ -399,9 +430,42 @@ body.is-stage-fading .stage img {
   height: var(--stage-pad-bottom);
   z-index: 60;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   pointer-events: none;
+}
+
+.mobile-caption {
+  display: none;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  text-align: center;
+  padding: 0 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  opacity: 1;
+  transition: opacity 0.32s ease;
+  user-select: none;
+}
+
+.mobile-caption-hint {
+  opacity: 0.65;
+}
+
+body.is-intro .mobile-caption,
+body.is-hero .mobile-caption,
+body.is-album-out .mobile-caption,
+body.is-gallery-open .mobile-caption,
+body.is-info-open .mobile-caption {
+  opacity: 0;
 }
 
 .bottom-nav {
@@ -544,11 +608,6 @@ body.is-intro .custom-cursor {
   will-change: transform;
 }
 
-#cursor-text {
-  display: inline-block;
-  transition: opacity 0.16s ease;
-}
-
 @media (hover: hover) and (pointer: fine) {
   html,
   body,
@@ -556,7 +615,8 @@ body.is-intro .custom-cursor {
   .nav-zone,
   .stage,
   .stage-frame,
-  .stage img,
+  .stage-spread,
+  .stage-photo,
   .gallery-overlay,
   .gallery-grid,
   .gallery-album,
@@ -579,11 +639,18 @@ body.is-intro .custom-cursor {
   }
 }
 
+/* Показываем статичную подпись только на сенсорных устройствах */
+@media (hover: none), (pointer: coarse) {
+  .mobile-caption {
+    display: block;
+  }
+}
+
 @media (max-width: 768px) {
   :root {
-    --stage-pad-top: 40px;
-    --stage-pad-x: 18px;
-    --stage-pad-bottom: 84px;
+    --stage-pad-top: 36px;
+    --stage-pad-x: 16px;
+    --stage-pad-bottom: 94px;
   }
 
   .intro {
@@ -602,9 +669,19 @@ body.is-intro .custom-cursor {
     font-size: clamp(18px, 4.8vw, 22px);
   }
 
-  .stage img {
-    max-width: max(var(--photo-scale, 100%), 82%);
-    max-height: max(var(--photo-scale, 100%), 82%);
+  .stage-spread {
+    width: max(var(--photo-scale, 100%), 84%);
+    height: max(var(--photo-scale, 100%), 84%);
+  }
+
+  .stage-spread.is-diptych {
+    width: max(var(--photo-scale, 100%), 94%);
+    height: max(var(--photo-scale, 100%), 84%);
+    gap: calc(var(--spread-gap, 24px) * 0.5);
+  }
+
+  .stage-spread.is-diptych .stage-photo {
+    max-width: calc((100% - (var(--spread-gap, 24px) * 0.5)) / 2);
   }
 
   .gallery-grid {
