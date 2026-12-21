@@ -269,7 +269,25 @@
 
     .album-name-field {
       flex: 1;
-      min-width: 220px;
+      min-width: 240px;
+    }
+
+    .album-link-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+
+    .album-link-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #f3f3f3;
+      padding: 2px 6px;
+      border-radius: 3px;
+      color: var(--fg);
     }
 
     .album-btn-group {
@@ -279,16 +297,16 @@
       flex-wrap: wrap;
     }
 
-    /* Живой предпросмотр выбранного кадра */
+    /* Живой предпросмотр выбранного кадра / диптиха */
     .preview-section {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 6px;
       padding: 20px;
       display: grid;
-      grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.8fr);
+      grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.85fr);
       gap: 24px;
-      align-items: center;
+      align-items: start;
     }
 
     .stage-mock {
@@ -311,14 +329,32 @@
       justify-content: center;
     }
 
-    .stage-mock-area img {
-      max-width: var(--mock-scale, 100%);
-      max-height: var(--mock-scale, 100%);
+    .stage-mock-spread {
+      width: var(--mock-scale, 100%);
+      height: var(--mock-scale, 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      transition: width 0.1s linear, height 0.1s linear;
+    }
+
+    .stage-mock-spread.is-diptych {
+      gap: var(--mock-gap, 12px);
+    }
+
+    .stage-mock-spread img {
+      max-width: 100%;
+      max-height: 100%;
       width: auto;
       height: auto;
+      min-width: 0;
       object-fit: contain;
       display: block;
-      transition: max-width 0.1s linear, max-height 0.1s linear;
+    }
+
+    .stage-mock-spread.is-diptych img {
+      max-width: calc((100% - var(--mock-gap, 12px)) / 2);
     }
 
     .stage-mock-empty {
@@ -333,7 +369,7 @@
       justify-content: center;
       gap: 8px;
       font-size: 10px;
-      font-weight: 600;
+      font-weight: 400;
       color: #000000;
       letter-spacing: 0.01em;
     }
@@ -376,7 +412,7 @@
     }
 
     .scale-val {
-      min-width: 40px;
+      min-width: 44px;
       text-align: right;
       font-variant-numeric: tabular-nums;
       font-weight: 500;
@@ -391,6 +427,20 @@
     .preset-btn {
       padding: 4px 8px;
       font-size: 11px;
+    }
+
+    .action-stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+
+    .og-badge {
+      font-size: 11px;
+      color: var(--ok);
+      font-weight: 500;
     }
 
     .meta-info {
@@ -464,6 +514,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      gap: 6px;
       padding: 12px;
       cursor: grab;
       border-bottom: 1px solid var(--border);
@@ -476,9 +527,16 @@
     .card-media img {
       max-width: 100%;
       max-height: 100%;
+      width: auto;
+      height: auto;
+      min-width: 0;
       object-fit: contain;
       display: block;
       pointer-events: none;
+    }
+
+    .card-media.is-diptych img {
+      max-width: calc(50% - 3px);
     }
 
     .card-index {
@@ -493,11 +551,23 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .card-type-pill {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      background: rgba(13, 13, 13, 0.85);
+      color: #ffffff;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      letter-spacing: 0.02em;
+    }
+
     .card-scale-pill {
       position: absolute;
       top: 8px;
       right: 8px;
-      background: rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.92);
       border: 1px solid var(--border);
       font-size: 11px;
       padding: 2px 6px;
@@ -510,19 +580,6 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-    }
-
-    .card-title-input {
-      width: 100%;
-      padding: 6px 8px;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      font-size: 12px;
-      outline: none;
-    }
-
-    .card-title-input:focus {
-      border-color: #0d0d0d;
     }
 
     .card-actions {
@@ -620,8 +677,13 @@
 
         <div id="album-controls" class="album-controls">
           <div class="field album-name-field">
-            <label for="album-title-input">Название альбома (появляется при переходе между сериями)</label>
+            <label for="album-title-input">Название альбома (курсор + заголовок серии + URL)</label>
             <input id="album-title-input" type="text" placeholder="Например: Birds">
+            <div class="album-link-row">
+              <span>Прямая ссылка:</span>
+              <span id="album-link-code" class="album-link-code"></span>
+              <button type="button" id="album-copy-link-btn" class="btn-xs">Копировать</button>
+            </div>
           </div>
           <div class="album-btn-group">
             <button type="button" id="album-left-btn" title="Сдвинуть альбом раньше">← Альбом</button>
@@ -631,24 +693,22 @@
         </div>
       </section>
 
-      <!-- Предпросмотр и инспектор кадра -->
+      <!-- Предпросмотр и инспектор кадра / диптиха -->
       <section class="preview-section">
         <div class="stage-mock">
           <div id="mock-cursor" class="stage-mock-cursor"></div>
           <div class="stage-mock-area">
-            <img id="mock-img" src="" alt="" hidden>
-            <span id="mock-empty" class="stage-mock-empty">Выбери фотографию ниже</span>
+            <div id="mock-spread" class="stage-mock-spread" hidden>
+              <img id="mock-img-1" src="" alt="">
+              <img id="mock-img-2" src="" alt="" hidden>
+            </div>
+            <span id="mock-empty" class="stage-mock-empty">Выбери кадр ниже</span>
           </div>
-          <div class="stage-mock-nav">Gallery — Information</div>
+          <div class="stage-mock-nav">Catalog — Information</div>
         </div>
 
         <div class="inspector">
-          <div class="inspector-title">Настройка выбранного кадра</div>
-
-          <div class="field">
-            <label for="insp-title">Подпись кадра (оставь пустой для названия альбома)</label>
-            <input id="insp-title" type="text" placeholder="Необязательно">
-          </div>
+          <div id="inspector-title" class="inspector-title">Настройка выбранного экрана</div>
 
           <div class="field">
             <label for="insp-album-select">Перенести в альбом</label>
@@ -670,6 +730,37 @@
             </div>
           </div>
 
+          <!-- Настройка зазора (только для диптиха) -->
+          <div id="insp-gap-field" class="field" hidden>
+            <label for="insp-gap">Зазор между фото в диптихе</label>
+            <div class="scale-row">
+              <input id="insp-gap" type="range" min="0" max="80" step="2" value="24">
+              <span id="insp-gap-val" class="scale-val">24px</span>
+            </div>
+            <div class="preset-row">
+              <button type="button" class="preset-btn" data-gap="0">0px</button>
+              <button type="button" class="preset-btn" data-gap="12">12px</button>
+              <button type="button" class="preset-btn" data-gap="24">24px</button>
+              <button type="button" class="preset-btn" data-gap="40">40px</button>
+              <button type="button" class="preset-btn" data-gap="60">60px</button>
+            </div>
+          </div>
+
+          <!-- Режим диптиха -->
+          <div class="action-stack">
+            <button type="button" id="diptych-merge-btn" class="btn-xs">Объединить со следующим в диптих</button>
+            <button type="button" id="diptych-add-right-btn" class="btn-xs">+ Правое фото (диптих)</button>
+            <button type="button" id="diptych-swap-btn" class="btn-xs" hidden>Поменять местами ⇄</button>
+            <button type="button" id="diptych-split-btn" class="btn-xs" hidden>Разделить на 2 кадра</button>
+            <input id="diptych-file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+          </div>
+
+          <!-- Обложка Open Graph для Telegram / мессенджеров -->
+          <div class="action-stack">
+            <button type="button" id="og-cover-btn" class="btn-xs">Сделать обложкой ссылки (OG)</button>
+            <span id="og-badge" class="og-badge" hidden>og-cover.jpg готов к публикации</span>
+          </div>
+
           <div id="insp-meta" class="meta-info"></div>
         </div>
       </section>
@@ -681,22 +772,25 @@
         <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
       </div>
 
-      <!-- Сетка снимков текущего альбома -->
+      <!-- Сетка снимков / диптихов текущего альбома -->
       <section id="cards-grid" class="cards-grid"></section>
     </main>
   </div>
 
   <script>
     const STORAGE_KEY = 'portfolio_gh_admin_v1';
+    const SITE_ORIGIN = 'https://davidrublev.ru';
     const MAX_IMAGE_EDGE = 2200;
     const JPEG_QUALITY = 0.88;
 
     let config = null; // { owner, repo, branch, token }
     let currentCommitSha = '';
-    let albums = []; // [{ id, title, photos: [{ id, src, title, scale, pendingBase64?, previewUrl?, sizeKb?, dimensions? }] }]
+    // albums: [{ id, title, slides: [{ id, type: 'single'|'diptych', scale, gap, images: [{ src, pendingBase64?, previewUrl?, sizeKb?, dimensions? }] }] }]
+    let albums = [];
     let deletedSrcs = new Set();
+    let pendingOgBase64 = null;
     let selectedAlbumIndex = 0;
-    let selectedPhotoIndex = -1;
+    let selectedSlideIndex = -1;
     let isDirty = false;
     let isPublishing = false;
     let dragIndex = -1;
@@ -722,23 +816,70 @@
     const albumsTabs = document.getElementById('albums-tabs');
     const albumControls = document.getElementById('album-controls');
     const albumTitleInput = document.getElementById('album-title-input');
+    const albumLinkCode = document.getElementById('album-link-code');
+    const albumCopyLinkBtn = document.getElementById('album-copy-link-btn');
     const albumLeftBtn = document.getElementById('album-left-btn');
     const albumRightBtn = document.getElementById('album-right-btn');
     const albumDeleteBtn = document.getElementById('album-delete-btn');
 
-    const mockImg = document.getElementById('mock-img');
+    const mockSpread = document.getElementById('mock-spread');
+    const mockImg1 = document.getElementById('mock-img-1');
+    const mockImg2 = document.getElementById('mock-img-2');
     const mockEmpty = document.getElementById('mock-empty');
     const mockCursor = document.getElementById('mock-cursor');
-    const inspTitle = document.getElementById('insp-title');
+    const inspectorTitle = document.getElementById('inspector-title');
     const inspAlbumSelect = document.getElementById('insp-album-select');
     const inspScale = document.getElementById('insp-scale');
     const inspScaleVal = document.getElementById('insp-scale-val');
+    const inspGapField = document.getElementById('insp-gap-field');
+    const inspGap = document.getElementById('insp-gap');
+    const inspGapVal = document.getElementById('insp-gap-val');
+    const diptychMergeBtn = document.getElementById('diptych-merge-btn');
+    const diptychAddRightBtn = document.getElementById('diptych-add-right-btn');
+    const diptychSwapBtn = document.getElementById('diptych-swap-btn');
+    const diptychSplitBtn = document.getElementById('diptych-split-btn');
+    const diptychFileInput = document.getElementById('diptych-file-input');
+    const ogCoverBtn = document.getElementById('og-cover-btn');
+    const ogBadge = document.getElementById('og-badge');
     const inspMeta = document.getElementById('insp-meta');
 
     const dropzone = document.getElementById('dropzone');
     const dropzoneTitle = document.getElementById('dropzone-title');
     const fileInput = document.getElementById('file-input');
     const cardsGrid = document.getElementById('cards-grid');
+
+    const CYRILLIC_MAP = {
+      а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z',
+      и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r',
+      с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch',
+      ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya'
+    };
+
+    function slugify(text, fallback = 'album') {
+      const raw = String(text || '')
+        .trim()
+        .toLowerCase()
+        .split('')
+        .map((ch) => (ch in CYRILLIC_MAP ? CYRILLIC_MAP[ch] : ch))
+        .join('')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+      return raw || fallback;
+    }
+
+    function computeAlbumSlugs() {
+      const used = new Set();
+      return albums.map((alb, idx) => {
+        const base = slugify(alb.title, `album-${idx + 1}`);
+        let slug = base;
+        let n = 2;
+        while (used.has(slug)) {
+          slug = `${base}-${n++}`;
+        }
+        used.add(slug);
+        return slug;
+      });
+    }
 
     function uid(prefix = 'id') {
       return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -751,6 +892,11 @@
     function clampScale(v) {
       const n = Number(v);
       return Number.isFinite(n) ? Math.min(100, Math.max(35, Math.round(n))) : 100;
+    }
+
+    function clampGap(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(80, Math.max(0, Math.round(n))) : 24;
     }
 
     function decodeBase64Utf8(base64) {
@@ -778,21 +924,15 @@
       return albums[selectedAlbumIndex] || null;
     }
 
-    function getCurrentPhoto() {
+    function getCurrentSlide() {
       const alb = getCurrentAlbum();
-      return alb && alb.photos[selectedPhotoIndex] ? alb.photos[selectedPhotoIndex] : null;
+      return alb && alb.slides[selectedSlideIndex] ? alb.slides[selectedSlideIndex] : null;
     }
 
-    function getPreviewCursorLabel(album, photoIndex) {
-      if (!album || !album.photos[photoIndex]) return '00/00';
-      const item = album.photos[photoIndex];
-      const num = `${formatNum(photoIndex + 1)}/${formatNum(album.photos.length)}`;
-      const albTitle = album.title.trim();
-      const phTitle = item.title.trim();
-      if (albTitle && phTitle && albTitle.toLowerCase() !== phTitle.toLowerCase()) {
-        return `${albTitle} · ${phTitle} - ${num}`;
-      }
-      const name = phTitle || albTitle;
+    function getPreviewCursorLabel(album, slideIndex) {
+      if (!album || !album.slides[slideIndex]) return '00/00';
+      const num = `${formatNum(slideIndex + 1)}/${formatNum(album.slides.length)}`;
+      const name = album.title.trim();
       return name ? `${name} - ${num}` : num;
     }
 
@@ -823,36 +963,43 @@
       return res.json();
     }
 
-    function getItemPreviewSrc(item) {
-      if (item.previewUrl) return item.previewUrl;
-      if (!currentCommitSha) return item.src;
-      return `https://raw.githubusercontent.com/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/${currentCommitSha}/${encodePath(item.src)}`;
+    function getImagePreviewSrc(imgObj) {
+      if (imgObj.previewUrl) return imgObj.previewUrl;
+      if (!currentCommitSha) return imgObj.src;
+      return `https://raw.githubusercontent.com/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/${currentCommitSha}/${encodePath(imgObj.src)}`;
     }
 
     function normalizeLoadedJson(parsed) {
-      const mapPhotos = (arr) =>
+      const mapSlides = (arr) =>
         (Array.isArray(arr) ? arr : [])
           .filter((x) => x && typeof x.src === 'string' && x.src.trim())
-          .map((x) => ({
-            id: uid('ph'),
-            src: x.src.trim(),
-            title: typeof x.title === 'string' ? x.title : '',
-            scale: clampScale(x.scale)
-          }));
+          .map((x) => {
+            const src = x.src.trim();
+            const src2 = typeof x.src2 === 'string' && x.src2.trim() ? x.src2.trim() : '';
+            const isDiptych = (x.type === 'diptych' || Boolean(src2)) && Boolean(src2);
+            const images = isDiptych ? [{ src }, { src: src2 }] : [{ src }];
+            return {
+              id: uid('sl'),
+              type: isDiptych ? 'diptych' : 'single',
+              scale: clampScale(x.scale),
+              gap: clampGap(x.gap),
+              images
+            };
+          });
 
       if (Array.isArray(parsed)) {
-        return [{ id: uid('alb'), title: '', photos: mapPhotos(parsed) }];
+        return [{ id: uid('alb'), title: '', slides: mapSlides(parsed) }];
       }
 
       if (parsed && Array.isArray(parsed.albums) && parsed.albums.length) {
         return parsed.albums.map((alb) => ({
           id: typeof alb.id === 'string' && alb.id ? alb.id : uid('alb'),
           title: typeof alb.title === 'string' ? alb.title : '',
-          photos: mapPhotos(alb.photos)
+          slides: mapSlides(alb.photos)
         }));
       }
 
-      return [{ id: uid('alb'), title: 'Album 1', photos: [] }];
+      return [{ id: uid('alb'), title: 'Album 1', slides: [] }];
     }
 
     async function loadFromGitHub() {
@@ -863,7 +1010,7 @@
         const refData = await ghApi(`/git/ref/heads/${encodeURIComponent(config.branch)}`);
         currentCommitSha = refData.object.sha;
 
-        let loadedAlbums = [{ id: uid('alb'), title: 'Album 1', photos: [] }];
+        let loadedAlbums = [{ id: uid('alb'), title: 'Album 1', slides: [] }];
         try {
           const fileData = await ghApi(`/contents/photos.json?ref=${encodeURIComponent(config.branch)}`);
           const jsonText = decodeBase64Utf8(fileData.content);
@@ -876,13 +1023,15 @@
 
         albums = loadedAlbums;
         deletedSrcs = new Set();
+        pendingOgBase64 = null;
+        ogBadge.hidden = true;
         selectedAlbumIndex = 0;
-        selectedPhotoIndex = albums[0] && albums[0].photos.length ? 0 : -1;
+        selectedSlideIndex = albums[0] && albums[0].slides.length ? 0 : -1;
         markDirty(false);
         renderAll();
 
-        const totalPhotos = albums.reduce((sum, a) => sum + a.photos.length, 0);
-        setStatus(appStatus, `Загружено альбомов: ${albums.length}, кадров: ${totalPhotos}`, 'ok');
+        const totalSlides = albums.reduce((sum, a) => sum + a.slides.length, 0);
+        setStatus(appStatus, `Загружено альбомов: ${albums.length}, экранов: ${totalSlides}`, 'ok');
       } catch (err) {
         setStatus(appStatus, `Ошибка загрузки: ${err.message}`, 'error');
         throw err;
@@ -928,12 +1077,86 @@
       });
     }
 
+    function loadCorsImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        if (!src.startsWith('data:')) {
+          img.crossOrigin = 'anonymous';
+        }
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Не удалось загрузить изображение для обложки.'));
+        img.src = src;
+      });
+    }
+
+    /* Генерация og-cover.jpg (1200x630) из выбранного кадра или диптиха */
+    async function generateOgCoverFromSelected() {
+      const slide = getCurrentSlide();
+      if (!slide) return;
+
+      ogCoverBtn.disabled = true;
+      setStatus(appStatus, 'Сборка обложки og-cover.jpg (1200×630)...');
+
+      try {
+        const W = 1200;
+        const H = 630;
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        if (slide.type === 'diptych' && slide.images.length === 2) {
+          const [img1, img2] = await Promise.all([
+            loadCorsImage(getImagePreviewSrc(slide.images[0])),
+            loadCorsImage(getImagePreviewSrc(slide.images[1]))
+          ]);
+
+          const padX = 64;
+          const padY = 48;
+          const gap = Math.round(clampGap(slide.gap) * 0.85);
+          const slotW = (W - padX * 2 - gap) / 2;
+          const slotH = H - padY * 2;
+
+          const drawFit = (im, maxW, maxH) => {
+            const s = Math.min(maxW / im.naturalWidth, maxH / im.naturalHeight);
+            return { w: im.naturalWidth * s, h: im.naturalHeight * s };
+          };
+
+          const d1 = drawFit(img1, slotW, slotH);
+          const d2 = drawFit(img2, slotW, slotH);
+          const totalW = d1.w + gap + d2.w;
+          const startX = (W - totalW) / 2;
+
+          ctx.drawImage(img1, startX, (H - d1.h) / 2, d1.w, d1.h);
+          ctx.drawImage(img2, startX + d1.w + gap, (H - d2.h) / 2, d2.w, d2.h);
+        } else {
+          const img = await loadCorsImage(getImagePreviewSrc(slide.images[0]));
+          const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+          const drawW = img.naturalWidth * scale;
+          const drawH = img.naturalHeight * scale;
+          ctx.drawImage(img, (W - drawW) / 2, (H - drawH) / 2, drawW, drawH);
+        }
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+        pendingOgBase64 = dataUrl.split(',')[1];
+        ogBadge.hidden = false;
+        markDirty(true);
+        setStatus(appStatus, 'Обложка og-cover.jpg подготовлена. Нажми «Опубликовать».', 'ok');
+      } catch (err) {
+        setStatus(appStatus, `Ошибка создания OG-обложки: ${err.message}`, 'error');
+      } finally {
+        ogCoverBtn.disabled = false;
+      }
+    }
+
     async function handleFiles(fileList) {
       const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
       if (!files.length) return;
 
       if (!albums.length) {
-        albums.push({ id: uid('alb'), title: 'Album 1', photos: [] });
+        albums.push({ id: uid('alb'), title: 'Album 1', slides: [] });
         selectedAlbumIndex = 0;
       }
 
@@ -945,15 +1168,18 @@
         try {
           const result = await compressImage(file);
           const filename = `images/p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`;
-          album.photos.push({
-            id: uid('ph'),
-            src: filename,
-            title: '',
+          album.slides.push({
+            id: uid('sl'),
+            type: 'single',
             scale: 100,
-            pendingBase64: result.base64,
-            previewUrl: result.dataUrl,
-            sizeKb: result.sizeKb,
-            dimensions: `${result.width}×${result.height}`
+            gap: 24,
+            images: [{
+              src: filename,
+              pendingBase64: result.base64,
+              previewUrl: result.dataUrl,
+              sizeKb: result.sizeKb,
+              dimensions: `${result.width}×${result.height}`
+            }]
           });
           added++;
           setStatus(appStatus, `Сжатие изображений (${added}/${files.length})...`);
@@ -963,11 +1189,82 @@
       }
 
       if (added > 0) {
-        selectedPhotoIndex = album.photos.length - 1;
+        selectedSlideIndex = album.slides.length - 1;
         markDirty(true);
         renderAll();
         setStatus(appStatus, `Добавлено кадров: ${added}. Нажми «Опубликовать» для сохранения.`, 'ok');
       }
+    }
+
+    /* Операции с диптихами */
+    function mergeWithNextIntoDiptych() {
+      const album = getCurrentAlbum();
+      const slide = getCurrentSlide();
+      if (!album || !slide || slide.type !== 'single') return;
+      const next = album.slides[selectedSlideIndex + 1];
+      if (!next || next.type !== 'single') return;
+
+      slide.type = 'diptych';
+      slide.gap = clampGap(slide.gap);
+      slide.images.push(next.images[0]);
+      album.slides.splice(selectedSlideIndex + 1, 1);
+
+      markDirty(true);
+      renderAll();
+      setStatus(appStatus, 'Сформирован диптих. Настрой зазор и масштаб справа.', 'ok');
+    }
+
+    async function addRightPhotoToSelected(file) {
+      const slide = getCurrentSlide();
+      if (!slide || slide.type !== 'single' || !file) return;
+
+      setStatus(appStatus, 'Сжатие правого фото для диптиха...');
+      try {
+        const result = await compressImage(file);
+        const filename = `images/p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`;
+        slide.type = 'diptych';
+        slide.gap = clampGap(slide.gap);
+        slide.images.push({
+          src: filename,
+          pendingBase64: result.base64,
+          previewUrl: result.dataUrl,
+          sizeKb: result.sizeKb,
+          dimensions: `${result.width}×${result.height}`
+        });
+        markDirty(true);
+        renderAll();
+        setStatus(appStatus, 'Правое фото добавлено в диптих.', 'ok');
+      } catch (err) {
+        setStatus(appStatus, err.message, 'error');
+      }
+    }
+
+    function swapDiptychSides() {
+      const slide = getCurrentSlide();
+      if (!slide || slide.type !== 'diptych' || slide.images.length < 2) return;
+      slide.images = [slide.images[1], slide.images[0]];
+      markDirty(true);
+      renderAll();
+    }
+
+    function splitDiptych() {
+      const album = getCurrentAlbum();
+      const slide = getCurrentSlide();
+      if (!album || !slide || slide.type !== 'diptych' || slide.images.length < 2) return;
+
+      const rightImg = slide.images.pop();
+      slide.type = 'single';
+      album.slides.splice(selectedSlideIndex + 1, 0, {
+        id: uid('sl'),
+        type: 'single',
+        scale: slide.scale,
+        gap: 24,
+        images: [rightImg]
+      });
+
+      markDirty(true);
+      renderAll();
+      setStatus(appStatus, 'Диптих разделён на два отдельных кадра.', 'ok');
     }
 
     /* Управление альбомами */
@@ -975,10 +1272,10 @@
       albums.push({
         id: uid('alb'),
         title: `Album ${albums.length + 1}`,
-        photos: []
+        slides: []
       });
       selectedAlbumIndex = albums.length - 1;
-      selectedPhotoIndex = -1;
+      selectedSlideIndex = -1;
       markDirty(true);
       renderAll();
       albumTitleInput.focus();
@@ -998,12 +1295,14 @@
     function deleteCurrentAlbum() {
       const album = getCurrentAlbum();
       if (!album) return;
-      if (album.photos.length > 0 && !confirm(`Удалить альбом «${album.title || 'Без названия'}» вместе с ${album.photos.length} фото?`)) {
+      if (album.slides.length > 0 && !confirm(`Удалить альбом «${album.title || 'Без названия'}» вместе со всеми кадрами?`)) {
         return;
       }
 
-      album.photos.forEach((p) => {
-        if (!p.pendingBase64) deletedSrcs.add(p.src);
+      album.slides.forEach((sl) => {
+        sl.images.forEach((im) => {
+          if (!im.pendingBase64) deletedSrcs.add(im.src);
+        });
       });
 
       albums.splice(selectedAlbumIndex, 1);
@@ -1011,22 +1310,22 @@
         selectedAlbumIndex = albums.length - 1;
       }
       const nextAlb = getCurrentAlbum();
-      selectedPhotoIndex = nextAlb && nextAlb.photos.length ? 0 : -1;
+      selectedSlideIndex = nextAlb && nextAlb.slides.length ? 0 : -1;
       markDirty(true);
       renderAll();
     }
 
-    function movePhotoToAlbum(targetAlbumIndex) {
+    function moveSlideToAlbum(targetAlbumIndex) {
       const fromAlb = getCurrentAlbum();
       const toAlb = albums[targetAlbumIndex];
       if (!fromAlb || !toAlb || targetAlbumIndex === selectedAlbumIndex) return;
 
-      const [photo] = fromAlb.photos.splice(selectedPhotoIndex, 1);
-      if (!photo) return;
-      toAlb.photos.push(photo);
+      const [slide] = fromAlb.slides.splice(selectedSlideIndex, 1);
+      if (!slide) return;
+      toAlb.slides.push(slide);
 
       selectedAlbumIndex = targetAlbumIndex;
-      selectedPhotoIndex = toAlb.photos.length - 1;
+      selectedSlideIndex = toAlb.slides.length - 1;
       markDirty(true);
       renderAll();
     }
@@ -1034,6 +1333,7 @@
     function renderAlbumsBar() {
       albumsTabs.innerHTML = '';
       const frag = document.createDocumentFragment();
+      const slugs = computeAlbumSlugs();
 
       albums.forEach((alb, idx) => {
         const btn = document.createElement('button');
@@ -1045,12 +1345,12 @@
 
         const count = document.createElement('span');
         count.className = 'album-tab-count';
-        count.textContent = `(${alb.photos.length})`;
+        count.textContent = `(${alb.slides.length})`;
 
         btn.append(label, count);
         btn.addEventListener('click', () => {
           selectedAlbumIndex = idx;
-          selectedPhotoIndex = alb.photos.length ? 0 : -1;
+          selectedSlideIndex = alb.slides.length ? 0 : -1;
           renderAll();
         });
         frag.appendChild(btn);
@@ -1070,6 +1370,7 @@
         if (document.activeElement !== albumTitleInput) {
           albumTitleInput.value = current.title;
         }
+        albumLinkCode.textContent = `${SITE_ORIGIN}/#${slugs[selectedAlbumIndex]}`;
         albumLeftBtn.disabled = selectedAlbumIndex === 0;
         albumRightBtn.disabled = selectedAlbumIndex === albums.length - 1;
         albumDeleteBtn.disabled = albums.length === 0;
@@ -1081,7 +1382,7 @@
 
     function updateInspector() {
       const album = getCurrentAlbum();
-      const item = getCurrentPhoto();
+      const slide = getCurrentSlide();
 
       inspAlbumSelect.innerHTML = '';
       albums.forEach((alb, idx) => {
@@ -1092,64 +1393,98 @@
         inspAlbumSelect.appendChild(opt);
       });
 
-      if (!item || !album) {
-        mockImg.hidden = true;
+      if (!slide || !album) {
+        mockSpread.hidden = true;
         mockEmpty.hidden = false;
         mockCursor.textContent = '00/00';
-        inspTitle.value = '';
-        inspTitle.disabled = true;
+        inspectorTitle.textContent = 'Настройка выбранного экрана';
         inspAlbumSelect.disabled = true;
         inspScale.value = 100;
         inspScale.disabled = true;
         inspScaleVal.textContent = '—';
+        inspGapField.hidden = true;
+        diptychMergeBtn.hidden = false;
+        diptychMergeBtn.disabled = true;
+        diptychAddRightBtn.hidden = false;
+        diptychAddRightBtn.disabled = true;
+        diptychSwapBtn.hidden = true;
+        diptychSplitBtn.hidden = true;
+        ogCoverBtn.disabled = true;
         inspMeta.textContent = '';
         return;
       }
 
-      inspTitle.disabled = false;
+      const isDiptych = slide.type === 'diptych' && slide.images.length === 2;
+      const nextSlide = album.slides[selectedSlideIndex + 1];
+      const canMergeNext = !isDiptych && nextSlide && nextSlide.type === 'single';
+
+      inspectorTitle.textContent = isDiptych ? 'Настройка диптиха (разворота)' : 'Настройка выбранного кадра';
       inspAlbumSelect.disabled = albums.length < 2;
       inspScale.disabled = false;
+      ogCoverBtn.disabled = false;
 
       mockEmpty.hidden = true;
-      mockImg.hidden = false;
-      mockImg.src = getItemPreviewSrc(item);
-      mockImg.style.setProperty('--mock-scale', `${item.scale}%`);
+      mockSpread.hidden = false;
+      mockSpread.classList.toggle('is-diptych', isDiptych);
+      mockSpread.style.setProperty('--mock-scale', `${slide.scale}%`);
+      mockSpread.style.setProperty('--mock-gap', `${Math.round(clampGap(slide.gap) * 0.5)}px`);
 
-      mockCursor.textContent = getPreviewCursorLabel(album, selectedPhotoIndex);
-
-      if (document.activeElement !== inspTitle) {
-        inspTitle.value = item.title;
+      mockImg1.src = getImagePreviewSrc(slide.images[0]);
+      if (isDiptych) {
+        mockImg2.hidden = false;
+        mockImg2.src = getImagePreviewSrc(slide.images[1]);
+      } else {
+        mockImg2.hidden = true;
+        mockImg2.removeAttribute('src');
       }
-      inspScale.value = item.scale;
-      inspScaleVal.textContent = `${item.scale}%`;
 
-      const parts = [item.src];
-      if (item.dimensions) parts.push(item.dimensions);
-      if (item.sizeKb) parts.push(`${item.sizeKb} КБ (новое)`);
-      inspMeta.textContent = parts.join(' · ');
+      mockCursor.textContent = getPreviewCursorLabel(album, selectedSlideIndex);
+
+      inspScale.value = slide.scale;
+      inspScaleVal.textContent = `${slide.scale}%`;
+
+      inspGapField.hidden = !isDiptych;
+      if (isDiptych) {
+        inspGap.value = clampGap(slide.gap);
+        inspGapVal.textContent = `${clampGap(slide.gap)}px`;
+      }
+
+      diptychMergeBtn.hidden = isDiptych;
+      diptychMergeBtn.disabled = !canMergeNext;
+      diptychAddRightBtn.hidden = isDiptych;
+      diptychAddRightBtn.disabled = false;
+      diptychSwapBtn.hidden = !isDiptych;
+      diptychSplitBtn.hidden = !isDiptych;
+
+      const metaParts = slide.images.map((im, idx) => {
+        const prefix = isDiptych ? (idx === 0 ? 'Л: ' : 'П: ') : '';
+        const extra = [im.dimensions, im.sizeKb ? `${im.sizeKb} КБ` : ''].filter(Boolean).join(', ');
+        return `${prefix}${im.src}${extra ? ` (${extra})` : ''}`;
+      });
+      inspMeta.textContent = metaParts.join(' · ');
     }
 
-    function moveItem(from, to) {
+    function moveSlide(from, to) {
       const album = getCurrentAlbum();
-      if (!album || to < 0 || to >= album.photos.length || from === to) return;
-      const [moved] = album.photos.splice(from, 1);
-      album.photos.splice(to, 0, moved);
-      selectedPhotoIndex = to;
+      if (!album || to < 0 || to >= album.slides.length || from === to) return;
+      const [moved] = album.slides.splice(from, 1);
+      album.slides.splice(to, 0, moved);
+      selectedSlideIndex = to;
       markDirty(true);
       renderAll();
     }
 
-    function deleteItem(index) {
+    function deleteSlide(index) {
       const album = getCurrentAlbum();
       if (!album) return;
-      const item = album.photos[index];
-      if (!item) return;
-      if (!item.pendingBase64) {
-        deletedSrcs.add(item.src);
-      }
-      album.photos.splice(index, 1);
-      if (selectedPhotoIndex >= album.photos.length) {
-        selectedPhotoIndex = album.photos.length - 1;
+      const slide = album.slides[index];
+      if (!slide) return;
+      slide.images.forEach((im) => {
+        if (!im.pendingBase64) deletedSrcs.add(im.src);
+      });
+      album.slides.splice(index, 1);
+      if (selectedSlideIndex >= album.slides.length) {
+        selectedSlideIndex = album.slides.length - 1;
       }
       markDirty(true);
       renderAll();
@@ -1162,21 +1497,25 @@
 
       const fragment = document.createDocumentFragment();
 
-      album.photos.forEach((item, index) => {
+      album.slides.forEach((slide, index) => {
+        const isDiptych = slide.type === 'diptych' && slide.images.length === 2;
         const card = document.createElement('div');
-        card.className = 'card' + (index === selectedPhotoIndex ? ' is-selected' : '');
+        card.className = 'card' + (index === selectedSlideIndex ? ' is-selected' : '');
         card.draggable = true;
 
         const media = document.createElement('div');
-        media.className = 'card-media';
+        media.className = 'card-media' + (isDiptych ? ' is-diptych' : '');
         media.addEventListener('click', () => {
-          selectedPhotoIndex = index;
+          selectedSlideIndex = index;
           renderAll();
         });
 
-        const img = document.createElement('img');
-        img.src = getItemPreviewSrc(item);
-        img.alt = item.title || item.src;
+        slide.images.forEach((im) => {
+          const img = document.createElement('img');
+          img.src = getImagePreviewSrc(im);
+          img.alt = im.src;
+          media.appendChild(img);
+        });
 
         const idxBadge = document.createElement('span');
         idxBadge.className = 'card-index';
@@ -1184,36 +1523,19 @@
 
         const scalePill = document.createElement('span');
         scalePill.className = 'card-scale-pill';
-        scalePill.textContent = `${item.scale}%`;
+        scalePill.textContent = `${slide.scale}%`;
 
-        media.append(img, idxBadge, scalePill);
+        media.append(idxBadge, scalePill);
+
+        if (isDiptych) {
+          const typePill = document.createElement('span');
+          typePill.className = 'card-type-pill';
+          typePill.textContent = `Диптих · ${clampGap(slide.gap)}px`;
+          media.appendChild(typePill);
+        }
 
         const body = document.createElement('div');
         body.className = 'card-body';
-
-        const titleInput = document.createElement('input');
-        titleInput.type = 'text';
-        titleInput.className = 'card-title-input';
-        titleInput.placeholder = album.title.trim() ? `По умолчанию: ${album.title.trim()}` : 'Подпись кадра';
-        titleInput.value = item.title;
-        titleInput.addEventListener('focus', () => {
-          card.draggable = false;
-          if (selectedPhotoIndex !== index) {
-            selectedPhotoIndex = index;
-            document.querySelectorAll('.card').forEach((c, i) => {
-              c.classList.toggle('is-selected', i === selectedPhotoIndex);
-            });
-            updateInspector();
-          }
-        });
-        titleInput.addEventListener('blur', () => {
-          card.draggable = true;
-        });
-        titleInput.addEventListener('input', (e) => {
-          item.title = e.target.value;
-          markDirty(true);
-          if (selectedPhotoIndex === index) updateInspector();
-        });
 
         const actions = document.createElement('div');
         actions.className = 'card-actions';
@@ -1227,15 +1549,15 @@
         leftBtn.textContent = '←';
         leftBtn.title = 'Сдвинуть раньше';
         leftBtn.disabled = index === 0;
-        leftBtn.addEventListener('click', () => moveItem(index, index - 1));
+        leftBtn.addEventListener('click', () => moveSlide(index, index - 1));
 
         const rightBtn = document.createElement('button');
         rightBtn.type = 'button';
         rightBtn.className = 'btn-xs';
         rightBtn.textContent = '→';
         rightBtn.title = 'Сдвинуть позже';
-        rightBtn.disabled = index === album.photos.length - 1;
-        rightBtn.addEventListener('click', () => moveItem(index, index + 1));
+        rightBtn.disabled = index === album.slides.length - 1;
+        rightBtn.addEventListener('click', () => moveSlide(index, index + 1));
 
         moveGroup.append(leftBtn, rightBtn);
 
@@ -1243,14 +1565,14 @@
         delBtn.type = 'button';
         delBtn.className = 'btn-xs btn-danger';
         delBtn.textContent = 'Удалить';
-        delBtn.addEventListener('click', () => deleteItem(index));
+        delBtn.addEventListener('click', () => deleteSlide(index));
 
         actions.append(moveGroup, delBtn);
-        body.append(titleInput, actions);
+        body.append(actions);
         card.append(media, body);
 
         card.addEventListener('dragstart', (e) => {
-          if (e.target.closest('input, button')) {
+          if (e.target.closest('button')) {
             e.preventDefault();
             return;
           }
@@ -1279,7 +1601,7 @@
           e.preventDefault();
           card.classList.remove('is-drop-target');
           if (dragIndex !== -1 && dragIndex !== index) {
-            moveItem(dragIndex, index);
+            moveSlide(dragIndex, index);
           }
         });
 
@@ -1295,12 +1617,14 @@
       updateInspector();
     }
 
-    /* Атомарная публикация через GitHub Git Data API (1 коммит) */
+    /* Атомарная публикация через GitHub Git Data API (1 коммит: новые фото + og-cover.jpg + photos.json) */
     async function publishChanges() {
       if (isPublishing || !isDirty) return;
 
-      const allPhotos = albums.flatMap((a) => a.photos);
-      if (allPhotos.length === 0 && !confirm('В портфолио 0 фотографий. Всё равно опубликовать?')) {
+      const allSlides = albums.flatMap((a) => a.slides);
+      const allImages = allSlides.flatMap((s) => s.images);
+
+      if (allSlides.length === 0 && !pendingOgBase64 && !confirm('В портфолио 0 экранов. Всё равно опубликовать?')) {
         return;
       }
 
@@ -1320,7 +1644,7 @@
         const existingPaths = new Set((treeData.tree || []).map((entry) => entry.path));
 
         const treeEntries = [];
-        const pendingItems = allPhotos.filter((it) => it.pendingBase64);
+        const pendingItems = allImages.filter((im) => im.pendingBase64);
 
         for (let i = 0; i < pendingItems.length; i++) {
           const item = pendingItems[i];
@@ -1340,7 +1664,24 @@
           });
         }
 
-        const activeSrcs = new Set(allPhotos.map((it) => it.src));
+        if (pendingOgBase64) {
+          setStatus(appStatus, '2/4 Загрузка og-cover.jpg...');
+          const ogBlob = await ghApi('/git/blobs', {
+            method: 'POST',
+            body: JSON.stringify({
+              content: pendingOgBase64,
+              encoding: 'base64'
+            })
+          });
+          treeEntries.push({
+            path: 'og-cover.jpg',
+            mode: '100644',
+            type: 'blob',
+            sha: ogBlob.sha
+          });
+        }
+
+        const activeSrcs = new Set(allImages.map((im) => im.src));
         deletedSrcs.forEach((src) => {
           if (!activeSrcs.has(src) && existingPaths.has(src)) {
             treeEntries.push({
@@ -1352,16 +1693,28 @@
           }
         });
 
+        const slugs = computeAlbumSlugs();
         const payload = {
-          version: 2,
-          albums: albums.map((alb) => ({
+          version: 3,
+          albums: albums.map((alb, idx) => ({
             id: alb.id,
+            slug: slugs[idx],
             title: alb.title.trim(),
-            photos: alb.photos.map((it) => ({
-              src: it.src,
-              title: it.title.trim(),
-              scale: clampScale(it.scale)
-            }))
+            photos: alb.slides.map((sl) => {
+              if (sl.type === 'diptych' && sl.images.length === 2) {
+                return {
+                  type: 'diptych',
+                  src: sl.images[0].src,
+                  src2: sl.images[1].src,
+                  scale: clampScale(sl.scale),
+                  gap: clampGap(sl.gap)
+                };
+              }
+              return {
+                src: sl.images[0].src,
+                scale: clampScale(sl.scale)
+              };
+            })
           }))
         };
 
@@ -1386,7 +1739,7 @@
         const newCommit = await ghApi('/git/commits', {
           method: 'POST',
           body: JSON.stringify({
-            message: `Update portfolio (${albums.length} albums, ${allPhotos.length} photos)`,
+            message: `Update portfolio (${albums.length} albums, ${allSlides.length} spreads)`,
             tree: newTree.sha,
             parents: [latestCommitSha]
           })
@@ -1399,13 +1752,15 @@
         });
 
         currentCommitSha = newCommit.sha;
-        allPhotos.forEach((it) => {
-          delete it.pendingBase64;
-          delete it.previewUrl;
-          delete it.sizeKb;
-          delete it.dimensions;
+        allImages.forEach((im) => {
+          delete im.pendingBase64;
+          delete im.previewUrl;
+          delete im.sizeKb;
+          delete im.dimensions;
         });
         deletedSrcs.clear();
+        pendingOgBase64 = null;
+        ogBadge.hidden = true;
         markDirty(false);
         renderAll();
 
@@ -1429,40 +1784,68 @@
       updateInspector();
     });
 
+    albumCopyLinkBtn.addEventListener('click', async () => {
+      const url = albumLinkCode.textContent;
+      if (!url) return;
+      try {
+        await navigator.clipboard.writeText(url);
+        setStatus(appStatus, `Ссылка скопирована: ${url}`, 'ok');
+      } catch (_) {
+        setStatus(appStatus, url);
+      }
+    });
+
     albumLeftBtn.addEventListener('click', () => moveAlbum(-1));
     albumRightBtn.addEventListener('click', () => moveAlbum(1));
     albumDeleteBtn.addEventListener('click', deleteCurrentAlbum);
 
-    inspTitle.addEventListener('input', (e) => {
-      const item = getCurrentPhoto();
-      if (!item) return;
-      item.title = e.target.value;
-      markDirty(true);
-      updateInspector();
-      const inputInGrid = cardsGrid.querySelectorAll('.card-title-input')[selectedPhotoIndex];
-      if (inputInGrid) inputInGrid.value = item.title;
-    });
-
     inspAlbumSelect.addEventListener('change', (e) => {
       const targetIdx = parseInt(e.target.value, 10);
-      if (Number.isInteger(targetIdx)) movePhotoToAlbum(targetIdx);
+      if (Number.isInteger(targetIdx)) moveSlideToAlbum(targetIdx);
     });
 
     function applyScale(val) {
-      const item = getCurrentPhoto();
-      if (!item) return;
-      item.scale = clampScale(val);
+      const slide = getCurrentSlide();
+      if (!slide) return;
+      slide.scale = clampScale(val);
       markDirty(true);
       updateInspector();
-      const pill = cardsGrid.querySelectorAll('.card-scale-pill')[selectedPhotoIndex];
-      if (pill) pill.textContent = `${item.scale}%`;
+      const pill = cardsGrid.querySelectorAll('.card-scale-pill')[selectedSlideIndex];
+      if (pill) pill.textContent = `${slide.scale}%`;
+    }
+
+    function applyGap(val) {
+      const slide = getCurrentSlide();
+      if (!slide || slide.type !== 'diptych') return;
+      slide.gap = clampGap(val);
+      markDirty(true);
+      updateInspector();
+      const card = cardsGrid.children[selectedSlideIndex];
+      const badge = card && card.querySelector('.card-type-pill');
+      if (badge) badge.textContent = `Диптих · ${slide.gap}px`;
     }
 
     inspScale.addEventListener('input', (e) => applyScale(e.target.value));
+    inspGap.addEventListener('input', (e) => applyGap(e.target.value));
 
-    document.querySelectorAll('.preset-btn').forEach((btn) => {
+    document.querySelectorAll('[data-scale]').forEach((btn) => {
       btn.addEventListener('click', () => applyScale(btn.dataset.scale));
     });
+
+    document.querySelectorAll('[data-gap]').forEach((btn) => {
+      btn.addEventListener('click', () => applyGap(btn.dataset.gap));
+    });
+
+    diptychMergeBtn.addEventListener('click', mergeWithNextIntoDiptych);
+    diptychAddRightBtn.addEventListener('click', () => diptychFileInput.click());
+    diptychFileInput.addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f) addRightPhotoToSelected(f);
+      diptychFileInput.value = '';
+    });
+    diptychSwapBtn.addEventListener('click', swapDiptychSides);
+    diptychSplitBtn.addEventListener('click', splitDiptych);
+    ogCoverBtn.addEventListener('click', generateOgCoverFromSelected);
 
     /* События зоны загрузки */
     dropzone.addEventListener('click', () => fileInput.click());
@@ -1502,6 +1885,7 @@
       sessionStorage.removeItem(STORAGE_KEY);
       config = null;
       albums = [];
+      pendingOgBase64 = null;
       markDirty(false);
       appView.hidden = true;
       loginView.hidden = false;
