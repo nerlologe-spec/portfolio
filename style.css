@@ -544,6 +544,11 @@ body.is-intro .custom-cursor {
   will-change: transform;
 }
 
+#cursor-text {
+  display: inline-block;
+  transition: opacity 0.16s ease;
+}
+
 @media (hover: hover) and (pointer: fine) {
   html,
   body,
