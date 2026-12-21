@@ -719,11 +719,11 @@ body.is-intro .custom-cursor {
   }
 
   .gallery-overlay {
-    --catalog-cols: 4;
-    padding: 28px 16px var(--stage-pad-bottom);
+    padding: 36px 16px var(--stage-pad-bottom);
   }
 
   .gallery-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     column-gap: 12px;
     row-gap: 16px;
   }
