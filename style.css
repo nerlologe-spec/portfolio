@@ -236,13 +236,15 @@ body.is-stage-fading .stage-spread {
 }
 
 /* Каталог: выравнивание по верхней линии + поддержка парных превью диптихов */
+/* Каталог: полноэкранный контакт-лист */
 .gallery-overlay {
+  --catalog-cols: 11;
   position: fixed;
   inset: 0;
   z-index: 50;
   background: transparent;
-  display: flex;
-  padding: var(--stage-pad-top) var(--stage-pad-x) var(--stage-pad-bottom);
+  display: block;
+  padding: 40px 28px var(--stage-pad-bottom);
   overflow-y: auto;
   opacity: 0;
   pointer-events: none;
@@ -256,59 +258,27 @@ body.is-stage-fading .stage-spread {
 }
 
 .gallery-grid {
-  margin: auto;
-  width: 100%;
-  max-width: 768px;
-  display: flex;
-  flex-direction: column;
-  gap: 44px;
-}
-
-.gallery-album {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.gallery-album-title {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: #000000;
-  text-align: left;
-}
-
-.gallery-album-grid {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(var(--catalog-cols), minmax(0, 1fr));
+  column-gap: 24px;
+  row-gap: 28px;
   align-items: start;
-  justify-items: center;
 }
 
 .gallery-thumb {
   width: 100%;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
+  display: block;
   padding: 0;
   background: transparent;
+  line-height: 0;
 }
 
 .gallery-thumb-frame {
   position: relative;
-  display: inline-flex;
-  align-items: flex-start;
-  justify-content: center;
-  max-width: 100%;
-  line-height: 0;
-}
-
-.gallery-thumb-frame.is-diptych {
-  gap: 4px;
+  display: block;
   width: 100%;
+  line-height: 0;
 }
 
 .gallery-thumb-frame::after {
@@ -318,30 +288,34 @@ body.is-stage-fading .stage-spread {
   background: #ffffff;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.28s cubic-bezier(0.25, 0.1, 0.25, 1);
+  transition: opacity 0.22s ease;
 }
 
 .gallery-thumb img {
   display: block;
-  max-width: 100%;
-  max-height: calc((100dvh - 220px) * 0.4);
-  width: auto;
+  width: 100%;
   height: auto;
-  min-width: 0;
-  object-fit: contain;
   -webkit-user-drag: none;
 }
 
-.gallery-thumb-frame.is-diptych img {
-  max-width: calc(50% - 2px);
-}
-
 @media (hover: hover) and (pointer: fine) {
-  .gallery-thumb:hover .gallery-thumb-frame::after {
-    opacity: 0.26;
+  .gallery-thumb:hover .gallery-thumb-frame::after,
+  .gallery-thumb.is-pair-hover .gallery-thumb-frame::after {
+    opacity: 0.32;
   }
 }
 
+@media (max-width: 1280px) {
+  .gallery-overlay {
+    --catalog-cols: 9;
+  }
+}
+
+@media (max-width: 1024px) {
+  .gallery-overlay {
+    --catalog-cols: 7;
+  }
+}
 /* Вкладка Information */
 .info-overlay {
   position: fixed;
