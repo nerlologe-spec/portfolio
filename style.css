@@ -16,7 +16,76 @@
   padding: 0;
 }
 
-[hidden] {
+[hidden] {/* Каталог: контакт-лист по центру, до 11 колонок в ряду */
+.gallery-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: transparent;
+  display: block;
+  padding: clamp(56px, 8vh, 96px) clamp(28px, 4vw, 64px) var(--stage-pad-bottom);
+  overflow-y: auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.36s cubic-bezier(0.25, 0.1, 0.25, 1);
+  user-select: none;
+}
+
+.gallery-overlay.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.gallery-grid {
+  width: 100%;
+  max-width: 1428px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, 108px);
+  justify-content: center;
+  column-gap: 24px;
+  row-gap: 28px;
+  align-items: start;
+}
+
+.gallery-thumb {
+  width: 100%;
+  display: block;
+  padding: 0;
+  background: transparent;
+  line-height: 0;
+}
+
+.gallery-thumb-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  line-height: 0;
+}
+
+.gallery-thumb-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+.gallery-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  -webkit-user-drag: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gallery-thumb:hover .gallery-thumb-frame::after,
+  .gallery-thumb.is-pair-hover .gallery-thumb-frame::after {
+    opacity: 0.32;
+  }
+}
   display: none !important;
 }
 
@@ -237,14 +306,14 @@ body.is-stage-fading .stage-spread {
 
 /* Каталог: выравнивание по верхней линии + поддержка парных превью диптихов */
 /* Каталог: полноэкранный контакт-лист */
+/* Каталог: контакт-лист по центру, до 11 колонок в ряду */
 .gallery-overlay {
-  --catalog-cols: 11;
   position: fixed;
   inset: 0;
   z-index: 50;
   background: transparent;
   display: block;
-  padding: 40px 28px var(--stage-pad-bottom);
+  padding: clamp(56px, 8vh, 96px) clamp(28px, 4vw, 64px) var(--stage-pad-bottom);
   overflow-y: auto;
   opacity: 0;
   pointer-events: none;
@@ -259,8 +328,11 @@ body.is-stage-fading .stage-spread {
 
 .gallery-grid {
   width: 100%;
+  max-width: 1428px;
+  margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(var(--catalog-cols), minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, 108px);
+  justify-content: center;
   column-gap: 24px;
   row-gap: 28px;
   align-items: start;
@@ -302,18 +374,6 @@ body.is-stage-fading .stage-spread {
   .gallery-thumb:hover .gallery-thumb-frame::after,
   .gallery-thumb.is-pair-hover .gallery-thumb-frame::after {
     opacity: 0.32;
-  }
-}
-
-@media (max-width: 1280px) {
-  .gallery-overlay {
-    --catalog-cols: 9;
-  }
-}
-
-@media (max-width: 1024px) {
-  .gallery-overlay {
-    --catalog-cols: 7;
   }
 }
 /* Вкладка Information */
