@@ -3,8 +3,8 @@
   "albums": [
     {
       "id": "alb-mxx2x1jp-hc65c",
-      "slug": "sean-yuan",
-      "title": "Сёан-юан",
+      "slug": "seyan-yuan",
+      "title": "Сёян-юан",
       "photos": [
         {
           "src": "images/p-1797523731275-gcxp.jpg",
@@ -12,10 +12,10 @@
         },
         {
           "type": "diptych",
-          "src": "images/p-1797523741001-7hl9.jpg",
-          "src2": "images/p-1797523747801-8aor.jpg",
+          "src": "images/p-1797523747801-8aor.jpg",
+          "src2": "images/p-1797523741001-7hl9.jpg",
           "scale": 90,
-          "gap": 12
+          "gap": 42
         },
         {
           "src": "images/p-1797523757770-tshw.jpg",
