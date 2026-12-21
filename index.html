@@ -3,7 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>David Rublev</title>
+  <title>David Rublev — Photographer</title>
+  <meta name="description" content="David Rublev is an independent photographer working across portraiture, editorial commissions, and personal visual studies.">
+
+  <!-- Open Graph / Telegram / соцсети -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://davidrublev.ru/">
+  <meta property="og:site_name" content="David Rublev">
+  <meta property="og:title" content="David Rublev — Photographer">
+  <meta property="og:description" content="Portraiture, editorial commissions, and personal visual studies.">
+  <meta property="og:image" content="https://davidrublev.ru/og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="David Rublev — Photographer">
+  <meta name="twitter:description" content="Portraiture, editorial commissions, and personal visual studies.">
+  <meta name="twitter:image" content="https://davidrublev.ru/og-cover.jpg">
+
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,7 +36,10 @@
 
   <main class="stage" id="stage">
     <div class="stage-frame" id="stage-frame">
-      <img id="photo" src="" alt="">
+      <div class="stage-spread" id="stage-spread">
+        <img id="photo" class="stage-photo" src="" alt="">
+        <img id="photo-2" class="stage-photo stage-photo-second" src="" alt="" hidden>
+      </div>
       <div id="photo-error" class="photo-error" hidden></div>
     </div>
 
@@ -61,6 +80,7 @@
   </section>
 
   <div class="bottom-nav-wrap">
+    <div id="mobile-caption" class="mobile-caption" aria-live="polite"></div>
     <nav class="bottom-nav" id="bottom-nav" aria-label="Navigation">
       <button type="button" id="gallery-toggle" class="nav-btn">Catalog</button>
       <span class="nav-sep" aria-hidden="true"></span>
