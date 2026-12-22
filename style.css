@@ -5,7 +5,7 @@
   --stage-pad-top: 7vh;
   --stage-pad-x: 8vw;
   --stage-pad-bottom: 100px;
-  --font: "Helvetica Neue", "Golos Text", Helvetica, Arial, sans-serif;
+  --font: "Helvetica Neue", "Arimo", Helvetica, Arial, sans-serif;
 }
 
 *,
@@ -16,76 +16,7 @@
   padding: 0;
 }
 
-[hidden] {/* Каталог: контакт-лист по центру, до 11 колонок в ряду */
-.gallery-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: transparent;
-  display: block;
-  padding: clamp(56px, 8vh, 96px) clamp(28px, 4vw, 64px) var(--stage-pad-bottom);
-  overflow-y: auto;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.36s cubic-bezier(0.25, 0.1, 0.25, 1);
-  user-select: none;
-}
-
-.gallery-overlay.is-open {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.gallery-grid {
-  width: 100%;
-  max-width: 1428px;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, 108px);
-  justify-content: center;
-  column-gap: 24px;
-  row-gap: 28px;
-  align-items: start;
-}
-
-.gallery-thumb {
-  width: 100%;
-  display: block;
-  padding: 0;
-  background: transparent;
-  line-height: 0;
-}
-
-.gallery-thumb-frame {
-  position: relative;
-  display: block;
-  width: 100%;
-  line-height: 0;
-}
-
-.gallery-thumb-frame::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: #ffffff;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.22s ease;
-}
-
-.gallery-thumb img {
-  display: block;
-  width: 100%;
-  height: auto;
-  -webkit-user-drag: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .gallery-thumb:hover .gallery-thumb-frame::after,
-  .gallery-thumb.is-pair-hover .gallery-thumb-frame::after {
-    opacity: 0.32;
-  }
-}
+[hidden] {
   display: none !important;
 }
 
@@ -304,8 +235,6 @@ body.is-stage-fading .stage-spread {
   right: 0;
 }
 
-/* Каталог: выравнивание по верхней линии + поддержка парных превью диптихов */
-/* Каталог: полноэкранный контакт-лист */
 /* Каталог: контакт-лист по центру, до 11 колонок в ряду */
 .gallery-overlay {
   position: fixed;
@@ -376,6 +305,7 @@ body.is-stage-fading .stage-spread {
     opacity: 0.32;
   }
 }
+
 /* Вкладка Information */
 .info-overlay {
   position: fixed;
@@ -455,7 +385,7 @@ body.is-stage-fading .stage-spread {
   color: var(--muted);
 }
 
-/* Нижняя панель + мобильная подпись */
+/* Навигация: сближенный отступ между Catalog и Information */
 .bottom-nav-wrap {
   position: fixed;
   left: 0;
@@ -464,53 +394,20 @@ body.is-stage-fading .stage-spread {
   height: var(--stage-pad-bottom);
   z-index: 60;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   pointer-events: none;
-}
-
-.mobile-caption {
-  display: none;
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  text-align: center;
-  padding: 0 16px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-  opacity: 1;
-  transition: opacity 0.32s ease;
-  user-select: none;
-}
-
-.mobile-caption-hint {
-  opacity: 0.65;
-}
-
-body.is-intro .mobile-caption,
-body.is-hero .mobile-caption,
-body.is-album-out .mobile-caption,
-body.is-gallery-open .mobile-caption,
-body.is-info-open .mobile-caption {
-  opacity: 0;
 }
 
 .bottom-nav {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  font-size: 12px;
+  gap: 7px;
+  font-size: 12.5px;
   font-weight: 400;
   line-height: 1;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
   color: #000000;
   user-select: none;
   opacity: 1;
@@ -529,7 +426,7 @@ body.is-album-out .bottom-nav {
 
 .nav-sep {
   display: inline-block;
-  width: 18px;
+  width: 14px;
   height: 1px;
   background: #000000;
   pointer-events: none;
@@ -537,7 +434,7 @@ body.is-album-out .bottom-nav {
 
 .nav-btn {
   display: inline-block;
-  padding: 8px 4px;
+  padding: 8px 0;
   color: #000000;
   font-weight: 400;
   transform-origin: center center;
@@ -545,16 +442,49 @@ body.is-album-out .bottom-nav {
   will-change: transform;
 }
 
-#info-toggle {
-  font-weight: 400;
-}
-
+#info-toggle,
 .nav-btn.is-active {
   font-weight: 400;
 }
 
 .nav-btn:hover {
   opacity: 0.5;
+}
+
+/* Подпись альбома и счётчика для мобильных/сенсорных экранов: без прозрачности */
+.mobile-caption {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 58;
+  pointer-events: none;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: #000000;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 1;
+  transition: opacity 0.32s ease;
+  user-select: none;
+}
+
+.mobile-caption-hint {
+  opacity: 1;
+}
+
+body.is-intro .mobile-caption,
+body.is-hero .mobile-caption,
+body.is-album-out .mobile-caption,
+body.is-gallery-open .mobile-caption,
+body.is-info-open .mobile-caption {
+  opacity: 0;
 }
 
 @keyframes navPopOpen {
@@ -653,8 +583,6 @@ body.is-intro .custom-cursor {
   .stage-photo,
   .gallery-overlay,
   .gallery-grid,
-  .gallery-album,
-  .gallery-album-grid,
   .gallery-thumb,
   .gallery-thumb-frame,
   .gallery-thumb img,
@@ -673,18 +601,21 @@ body.is-intro .custom-cursor {
   }
 }
 
-/* Показываем статичную подпись только на сенсорных устройствах */
-@media (hover: none), (pointer: coarse) {
+/* Планшеты с тачскрином (> 768px): подпись над нижней навигацией */
+@media (hover: none) and (min-width: 769px), (pointer: coarse) and (min-width: 769px) {
   .mobile-caption {
     display: block;
+    bottom: 72px;
+    padding: 0 24px;
   }
 }
 
+/* Мобильная раскладка: навигация сверху, кадр по центру, подпись и счётчик внизу */
 @media (max-width: 768px) {
   :root {
-    --stage-pad-top: 36px;
-    --stage-pad-x: 16px;
-    --stage-pad-bottom: 94px;
+    --stage-pad-top: 72px;
+    --stage-pad-x: 18px;
+    --stage-pad-bottom: 72px;
   }
 
   .intro {
@@ -703,14 +634,44 @@ body.is-intro .custom-cursor {
     font-size: clamp(18px, 4.8vw, 22px);
   }
 
+  .bottom-nav-wrap {
+    top: 0;
+    bottom: auto;
+    height: var(--stage-pad-top);
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  body.is-gallery-open .bottom-nav-wrap {
+    background: rgba(255, 255, 255, 0.92);
+  }
+
+  .bottom-nav {
+    font-size: 14px;
+    gap: 7px;
+  }
+
+  .nav-sep {
+    width: 14px;
+  }
+
+  .mobile-caption {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--stage-pad-bottom);
+    padding: 0 18px env(safe-area-inset-bottom, 0px);
+    font-size: 14px;
+    color: #000000;
+  }
+
   .stage-spread {
-    width: max(var(--photo-scale, 100%), 84%);
-    height: max(var(--photo-scale, 100%), 84%);
+    width: max(var(--photo-scale, 100%), 92%);
+    height: max(var(--photo-scale, 100%), 92%);
   }
 
   .stage-spread.is-diptych {
-    width: max(var(--photo-scale, 100%), 94%);
-    height: max(var(--photo-scale, 100%), 84%);
+    width: max(var(--photo-scale, 100%), 96%);
+    height: max(var(--photo-scale, 100%), 90%);
     gap: calc(var(--spread-gap, 24px) * 0.5);
   }
 
@@ -719,13 +680,17 @@ body.is-intro .custom-cursor {
   }
 
   .gallery-overlay {
-    padding: 36px 16px var(--stage-pad-bottom);
+    padding: calc(var(--stage-pad-top) + 12px) 16px 32px;
   }
 
   .gallery-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     column-gap: 12px;
     row-gap: 16px;
+  }
+
+  .info-overlay {
+    padding: calc(var(--stage-pad-top) + 16px) 22px 36px;
   }
 
   .info-panel {
@@ -740,14 +705,5 @@ body.is-intro .custom-cursor {
   .info-grid {
     grid-template-columns: 1fr;
     gap: 18px;
-  }
-
-  .bottom-nav {
-    font-size: 11.5px;
-    gap: 10px;
-  }
-
-  .nav-sep {
-    width: 14px;
   }
 }
