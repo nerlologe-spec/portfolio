@@ -11,11 +11,12 @@
           "scale": 100
         },
         {
-          "type": "diptych",
           "src": "images/p-1797523747801-8aor.jpg",
-          "src2": "images/p-1797523741001-7hl9.jpg",
-          "scale": 90,
-          "gap": 42
+          "scale": 90
+        },
+        {
+          "src": "images/p-1797523741001-7hl9.jpg",
+          "scale": 90
         },
         {
           "src": "images/p-1797523757770-tshw.jpg",
@@ -32,10 +33,6 @@
       "slug": "seyan-yuan",
       "title": "Сёян-юан",
       "photos": [
-        {
-          "src": "images/p-1797523752453-v46c.jpg",
-          "scale": 100
-        },
         {
           "src": "images/p-1797880818420-o4jb.jpg",
           "scale": 100
