@@ -85,7 +85,7 @@ let touchStartY = 0;
 document.getElementById('year').textContent = new Date().getFullYear();
 
 function formatNum(n) {
-  return String(n).padStart(2, '0');
+  return String(n);
 }
 
 function clampScale(value) {
