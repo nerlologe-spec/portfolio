@@ -25,6 +25,15 @@
         {
           "src": "images/p-1797523757770-tshw.jpg",
           "scale": 100
+        },
+        {
+          "type": "diptych",
+          "src": "images/p-1798052183287-1-qshbf.jpg",
+          "src2": "images/p-1798052183308-2-m9cmg.jpg",
+          "scale": 90,
+          "gap": 24,
+          "thumb": "images/thumbs/p-1798052183287-1-qshbf.jpg",
+          "thumb2": "images/thumbs/p-1798052183308-2-m9cmg.jpg"
         }
       ]
     },
