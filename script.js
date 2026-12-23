@@ -26,9 +26,11 @@ const MORPH_DURATION_MS = 1050;       // Сжатие заголовка в ку
 const ALBUM_MORPH_DURATION_MS = 920;  // Сжатие заголовка при смене альбома
 const PHOTO_REVEAL_DELAY_MS = 220;    // Старт проявления фото после начала сжатия
 const CURSOR_RETURN_DELAY = 350;      // Задержка при возврате мыши из-за пределов окна
+const LOADER_DELAY_MS = 220;          // Задержка показа индикатора загрузки на медленной сети
+const PRELOAD_CONCURRENCY = 2;        // Максимум фоновых загрузок одновременно
 const NORMAL_CURSOR_SCALE = 16 / 24;  // 16px из базовых 24px
 
-let ALBUMS = []; // [{ id, slug, title, photos: [{ type, src, src2?, scale, gap }] }]
+let ALBUMS = []; // [{ id, slug, title, photos: [{ type, src, thumb, src2, thumb2, scale, gap }] }]
 
 const introEl = document.getElementById('intro');
 const introNameEl = document.getElementById('intro-name');
@@ -36,6 +38,7 @@ const introRoleEl = document.getElementById('intro-role');
 const stageEl = document.getElementById('stage');
 const stageFrameEl = document.getElementById('stage-frame');
 const stageSpreadEl = document.getElementById('stage-spread');
+const stageLoaderEl = document.getElementById('stage-loader');
 const photoEl = document.getElementById('photo');
 const photoEl2 = document.getElementById('photo-2');
 const errorEl = document.getElementById('photo-error');
@@ -60,10 +63,24 @@ let currentAlbumIndex = 0;
 let currentPhotoIndex = 0;
 let bootPhase = 'intro'; // 'intro' -> 'hero' -> 'morphing' -> 'ready' (также 'album-out')
 let isGalleryOpen = false;
+let isGalleryBuilt = false;
 let isInfoOpen = false;
 let isTransitioning = false;
+let photosLoaded = false;
+let loadErrorMsg = '';
 let cursorOverrideText = null;
 let hasNavigatedMobile = false;
+
+let renderToken = 0;
+let currentRenderPromise = Promise.resolve(true);
+let loaderDelayTimer = null;
+
+/* Кэш изображений и управляемая очередь фоновой предзагрузки */
+const imageCache = new Map(); // src -> { status: 'loading'|'loaded'|'error', promise }
+const preloadQueue = [];
+const preloadQueuedSet = new Set();
+let activeBackgroundLoads = 0;
+let activeHighPriorityLoads = 0;
 
 let cursorX = window.innerWidth / 2;
 let cursorY = window.innerHeight / 2;
@@ -100,7 +117,6 @@ function clampGap(value) {
   return Math.min(80, Math.max(0, Math.round(num)));
 }
 
-/* Транслитерация и генерация читаемых ссылок (#birds, #ptitsy) */
 const CYRILLIC_MAP = {
   а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z',
   и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r',
@@ -137,12 +153,16 @@ function normalizePortfolioData(raw) {
         .filter((p) => p && typeof p.src === 'string' && p.src.trim())
         .map((p) => {
           const src = p.src.trim();
+          const thumb = typeof p.thumb === 'string' && p.thumb.trim() ? p.thumb.trim() : '';
           const src2 = typeof p.src2 === 'string' && p.src2.trim() ? p.src2.trim() : '';
+          const thumb2 = typeof p.thumb2 === 'string' && p.thumb2.trim() ? p.thumb2.trim() : '';
           const isDiptych = (p.type === 'diptych' || Boolean(src2)) && Boolean(src2);
           return {
             type: isDiptych ? 'diptych' : 'single',
             src,
+            thumb,
             src2: isDiptych ? src2 : '',
+            thumb2: isDiptych ? thumb2 : '',
             scale: clampScale(p.scale),
             gap: clampGap(p.gap)
           };
@@ -197,9 +217,13 @@ function getStageCenter() {
   };
 }
 
-/* Разбор читаемых ссылок (#birds, #birds/03) + обратная совместимость (#01-02, #02) */
 function parsePositionFromHash(hashStr) {
-  const clean = decodeURIComponent(String(hashStr || '').replace(/^#\/?/, '').trim());
+  let clean = '';
+  try {
+    clean = decodeURIComponent(String(hashStr || '').replace(/^#\/?/, '').trim());
+  } catch (_) {
+    clean = String(hashStr || '').replace(/^#\/?/, '').trim();
+  }
   if (!clean || !ALBUMS.length) return { albumIndex: 0, photoIndex: 0 };
 
   const slugParts = clean.split('/');
@@ -245,12 +269,18 @@ function syncHash() {
   } catch (_) {}
 }
 
-/* Единая подпись для анимации, курсора и мобильной строки: только название альбома + счётчик */
 function getSlideLabel(albumIndex, photoIndex) {
   const album = ALBUMS[albumIndex];
   if (!album || !album.photos[photoIndex]) return '';
   const number = `${formatNum(photoIndex + 1)}/${formatNum(album.photos.length)}`;
   return album.title ? `${album.title} - ${number}` : number;
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function updateMobileCaption() {
@@ -269,11 +299,161 @@ function updateMobileCaption() {
   }
 }
 
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+/* Система загрузки и кэширования изображений */
+function loadImageAsset(src, highPriority = false) {
+  if (!src) return Promise.resolve({ ok: false, src: '' });
+
+  const existing = imageCache.get(src);
+  if (existing && existing.status === 'loaded') {
+    return Promise.resolve({ ok: true, src });
+  }
+  if (existing && existing.status === 'loading') {
+    return existing.promise;
+  }
+
+  const entry = { status: 'loading', promise: null };
+  if (highPriority) activeHighPriorityLoads++;
+
+  entry.promise = new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    try {
+      img.fetchPriority = highPriority ? 'high' : 'low';
+    } catch (_) {}
+
+    const finish = (ok) => {
+      if (highPriority) activeHighPriorityLoads = Math.max(0, activeHighPriorityLoads - 1);
+      entry.status = ok ? 'loaded' : 'error';
+      if (!ok) {
+        // Не кэшируем сетевую ошибку навсегда, чтобы повторный заход мог перекачать файл
+        imageCache.delete(src);
+      }
+      resolve({ ok, src });
+      drainPreloadQueue();
+    };
+
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(() => finish(true)).catch(() => finish(true));
+      } else {
+        finish(true);
+      }
+    };
+
+    img.onerror = () => finish(false);
+    img.src = src;
+  });
+
+  imageCache.set(src, entry);
+  return entry.promise;
+}
+
+function getSlideSources(slide) {
+  if (!slide) return [];
+  return slide.type === 'diptych' && slide.src2 ? [slide.src, slide.src2] : [slide.src];
+}
+
+function isSlideCached(slide) {
+  const sources = getSlideSources(slide);
+  return sources.length > 0 && sources.every((src) => {
+    const entry = imageCache.get(src);
+    return entry && entry.status === 'loaded';
+  });
+}
+
+function enqueuePreload(src) {
+  if (!src) return;
+  const entry = imageCache.get(src);
+  if (entry && (entry.status === 'loaded' || entry.status === 'loading')) return;
+  if (preloadQueuedSet.has(src)) return;
+
+  preloadQueuedSet.add(src);
+  preloadQueue.push(src);
+  drainPreloadQueue();
+}
+
+function drainPreloadQueue() {
+  if (activeHighPriorityLoads > 0) return;
+
+  while (activeBackgroundLoads < PRELOAD_CONCURRENCY && preloadQueue.length > 0) {
+    const src = preloadQueue.shift();
+    preloadQueuedSet.delete(src);
+
+    const entry = imageCache.get(src);
+    if (entry && (entry.status === 'loaded' || entry.status === 'loading')) continue;
+
+    activeBackgroundLoads++;
+    loadImageAsset(src, false).finally(() => {
+      activeBackgroundLoads = Math.max(0, activeBackgroundLoads - 1);
+      drainPreloadQueue();
+    });
+  }
+}
+
+function preloadSlide(slide, highPriority = false) {
+  if (!slide) return;
+  const sources = getSlideSources(slide);
+  sources.forEach((src) => {
+    if (highPriority) {
+      loadImageAsset(src, true);
+    } else {
+      enqueuePreload(src);
+    }
+  });
+}
+
+/* Приоритетная предзагрузка: текущая серия (ближайшие 4 кадра + предыдущий) + старт следующего альбома */
+function schedulePreloads(deep = false) {
+  const album = ALBUMS[currentAlbumIndex];
+  if (!album) return;
+
+  const aheadCount = deep ? 4 : 2;
+  for (let offset = 1; offset <= aheadCount; offset++) {
+    const idx = currentPhotoIndex + offset;
+    if (idx < album.photos.length) {
+      preloadSlide(album.photos[idx], false);
+    } else {
+      break;
+    }
+  }
+
+  if (currentPhotoIndex - 1 >= 0) {
+    preloadSlide(album.photos[currentPhotoIndex - 1], false);
+  }
+
+  // Первый кадр следующего альбома (или первого при цикле)
+  if (currentAlbumIndex + 1 < ALBUMS.length) {
+    preloadSlide(ALBUMS[currentAlbumIndex + 1].photos[0], false);
+  } else if (LOOP_ALBUMS && ALBUMS.length > 1) {
+    preloadSlide(ALBUMS[0].photos[0], false);
+  }
+
+  // Последний кадр предыдущего альбома
+  if (currentPhotoIndex === 0) {
+    if (currentAlbumIndex - 1 >= 0) {
+      const prevAlb = ALBUMS[currentAlbumIndex - 1];
+      preloadSlide(prevAlb.photos[prevAlb.photos.length - 1], false);
+    } else if (LOOP_ALBUMS && ALBUMS.length > 1) {
+      const lastAlb = ALBUMS[ALBUMS.length - 1];
+      preloadSlide(lastAlb.photos[lastAlb.photos.length - 1], false);
+    }
+  }
+}
+
+function hideStageLoader() {
+  clearTimeout(loaderDelayTimer);
+  loaderDelayTimer = null;
+  if (stageLoaderEl) stageLoaderEl.hidden = true;
+}
+
+function scheduleStageLoader(token) {
+  hideStageLoader();
+  loaderDelayTimer = setTimeout(() => {
+    if (token !== renderToken) return;
+    // Не показываем полоску поверх чёрной заставки или крупного заголовка альбома
+    if (bootPhase === 'intro' || bootPhase === 'hero' || bootPhase === 'album-out') return;
+    if (stageLoaderEl) stageLoaderEl.hidden = false;
+  }, LOADER_DELAY_MS);
 }
 
 function setCursorPosition(x, y) {
@@ -391,78 +571,7 @@ function updateCursorLabel() {
   syncCursorSuppression();
 }
 
-function preloadSlide(slide) {
-  if (!slide) return;
-  if (slide.src) {
-    const img1 = new Image();
-    img1.src = slide.src;
-  }
-  if (slide.type === 'diptych' && slide.src2) {
-    const img2 = new Image();
-    img2.src = slide.src2;
-  }
-}
-
-function preloadNeighbors() {
-  const album = ALBUMS[currentAlbumIndex];
-  if (!album) return;
-
-  if (currentPhotoIndex + 1 < album.photos.length) {
-    preloadSlide(album.photos[currentPhotoIndex + 1]);
-  } else if (currentAlbumIndex + 1 < ALBUMS.length) {
-    preloadSlide(ALBUMS[currentAlbumIndex + 1].photos[0]);
-  } else if (LOOP_ALBUMS && ALBUMS.length > 0) {
-    preloadSlide(ALBUMS[0].photos[0]);
-  }
-
-  if (currentPhotoIndex - 1 >= 0) {
-    preloadSlide(album.photos[currentPhotoIndex - 1]);
-  } else if (currentAlbumIndex - 1 >= 0) {
-    const prevAlb = ALBUMS[currentAlbumIndex - 1];
-    preloadSlide(prevAlb.photos[prevAlb.photos.length - 1]);
-  } else if (LOOP_ALBUMS && ALBUMS.length > 0) {
-    const lastAlb = ALBUMS[ALBUMS.length - 1];
-    preloadSlide(lastAlb.photos[lastAlb.photos.length - 1]);
-  }
-}
-
-function waitForSpreadImages(callback, timeoutMs = 260) {
-  let done = false;
-  const finish = () => {
-    if (done) return;
-    done = true;
-    callback();
-  };
-
-  const imgs = photoEl2.hidden ? [photoEl] : [photoEl, photoEl2];
-  const tasks = imgs.map((img) => {
-    if (typeof img.decode === 'function') {
-      return img.decode().catch(() => {});
-    }
-    if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-    return new Promise((resolve) => {
-      img.addEventListener('load', resolve, { once: true });
-      img.addEventListener('error', resolve, { once: true });
-    });
-  });
-
-  Promise.all(tasks).then(finish);
-  setTimeout(finish, timeoutMs);
-}
-
-function render() {
-  const album = ALBUMS[currentAlbumIndex];
-  const item = album && album.photos[currentPhotoIndex];
-
-  if (!item) {
-    stageSpreadEl.hidden = true;
-    errorEl.hidden = false;
-    errorEl.textContent = 'Нет загруженных фотографий.';
-    updateCursorLabel();
-    updateMobileCaption();
-    return;
-  }
-
+function applySpreadDom(album, item) {
   const scale = clampScale(item.scale);
   const isDiptych = item.type === 'diptych' && Boolean(item.src2);
   const altBase = album.title || `Photograph ${currentPhotoIndex + 1}`;
@@ -486,14 +595,80 @@ function render() {
     photoEl2.removeAttribute('src');
     photoEl2.alt = '';
   }
+}
+
+/* Отрисовка кадра без «залипания» старого фото и гонок быстрых кликов */
+function render(options = {}) {
+  const token = ++renderToken;
+  const album = ALBUMS[currentAlbumIndex];
+  const item = album && album.photos[currentPhotoIndex];
+
+  hideStageLoader();
+
+  if (!item) {
+    stageSpreadEl.hidden = true;
+    stageSpreadEl.classList.remove('is-loading');
+    if (photosLoaded) {
+      errorEl.hidden = false;
+      errorEl.textContent = loadErrorMsg || 'Нет загруженных фотографий.';
+    }
+    updateCursorLabel();
+    updateMobileCaption();
+    currentRenderPromise = Promise.resolve(false);
+    return currentRenderPromise;
+  }
 
   syncHash();
   updateCursorLabel();
   updateMobileCaption();
-  preloadNeighbors();
+
+  // Быстрый путь: изображения уже декодированы в кэше
+  if (isSlideCached(item)) {
+    applySpreadDom(album, item);
+    stageSpreadEl.classList.remove('is-loading');
+    schedulePreloads(Boolean(options.deepPreload));
+    currentRenderPromise = Promise.resolve(true);
+    return currentRenderPromise;
+  }
+
+  // Медленный путь: сразу убираем старую картинку, ждём загрузку новой
+  errorEl.hidden = true;
+  stageSpreadEl.hidden = false;
+  if (!options.suppressLoadingClass) {
+    stageSpreadEl.classList.add('is-loading');
+  }
+  scheduleStageLoader(token);
+
+  const sources = getSlideSources(item);
+  const task = Promise.all(sources.map((src) => loadImageAsset(src, true))).then((results) => {
+    if (token !== renderToken) return false;
+
+    hideStageLoader();
+    const failed = results.find((r) => !r.ok);
+    if (failed) {
+      stageSpreadEl.hidden = true;
+      stageSpreadEl.classList.remove('is-loading');
+      errorEl.hidden = false;
+      errorEl.textContent = `Не удалось загрузить файл: ${failed.src}`;
+      return false;
+    }
+
+    applySpreadDom(album, item);
+    requestAnimationFrame(() => {
+      if (token === renderToken) {
+        stageSpreadEl.classList.remove('is-loading');
+      }
+    });
+
+    schedulePreloads(Boolean(options.deepPreload));
+    return true;
+  });
+
+  currentRenderPromise = task;
+  return task;
 }
 
-/* Переход к другому альбому: крупное «Название альбома - 01/06» -> сжатие в курсор */
+/* Переход к другому альбому: «Название альбома - 1/5» -> сжатие в курсор */
 function transitionToAlbum(targetAlbumIndex, targetPhotoIndex) {
   if (bootPhase !== 'ready' || isTransitioning) return;
 
@@ -502,6 +677,11 @@ function transitionToAlbum(targetAlbumIndex, targetPhotoIndex) {
   stopCatchup();
   clearTimeout(returnTimer);
   returnTimer = null;
+  hideStageLoader();
+
+  // Начинаем качать первый кадр нового альбома сразу, пока уходит старый
+  const targetSlide = ALBUMS[targetAlbumIndex] && ALBUMS[targetAlbumIndex].photos[targetPhotoIndex];
+  preloadSlide(targetSlide, true);
 
   document.body.classList.add('is-album-out');
   cursorMotionEl.classList.add('is-away');
@@ -512,7 +692,7 @@ function transitionToAlbum(targetAlbumIndex, targetPhotoIndex) {
 
     document.body.classList.remove('is-album-out');
     document.body.classList.add('is-hero');
-    render();
+    render({ deepPreload: true });
 
     const center = getStageCenter();
     setCursorPosition(center.x, center.y);
@@ -565,17 +745,23 @@ function step(delta) {
   }
 }
 
+/* Ленивая сборка каталога (вызывается только при первом открытии Catalog) */
 function buildGallery() {
+  if (isGalleryBuilt || !ALBUMS.length) return;
+  isGalleryBuilt = true;
+
   galleryGrid.innerHTML = '';
   const fragment = document.createDocumentFragment();
 
   ALBUMS.forEach((album, albumIndex) => {
     album.photos.forEach((photo, photoIndex) => {
       const isDiptych = photo.type === 'diptych' && Boolean(photo.src2);
-      const sources = isDiptych ? [photo.src, photo.src2] : [photo.src];
+      const thumbSources = isDiptych
+        ? [photo.thumb || photo.src, photo.thumb2 || photo.src2]
+        : [photo.thumb || photo.src];
       const spreadKey = isDiptych ? `${albumIndex}-${photoIndex}` : '';
 
-      sources.forEach((src, partIndex) => {
+      thumbSources.forEach((thumbSrc, partIndex) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'gallery-thumb';
@@ -586,11 +772,12 @@ function buildGallery() {
         frame.className = 'gallery-thumb-frame';
 
         const img = document.createElement('img');
-        img.src = src;
+        img.src = thumbSrc;
         img.alt = album.title
           ? `${album.title}${isDiptych ? ` (${partIndex === 0 ? 'left' : 'right'})` : ''}`
           : `Photograph ${photoIndex + 1}`;
         img.loading = 'lazy';
+        img.decoding = 'async';
 
         frame.appendChild(img);
         btn.appendChild(frame);
@@ -650,6 +837,7 @@ function openGallery() {
   if (bootPhase !== 'ready' || isTransitioning || isGalleryOpen) return;
   if (isInfoOpen) resetInfoImmediate();
 
+  buildGallery();
   isGalleryOpen = true;
   cursorOverrideText = null;
   updateNavButtons();
@@ -689,6 +877,10 @@ function closeGallery(targetAlbumIndex, targetPhotoIndex) {
     return;
   }
 
+  // Начинаем качать выбранный кадр сразу, пока закрывается сетка Catalog
+  const chosenSlide = ALBUMS[targetAlbumIndex] && ALBUMS[targetAlbumIndex].photos[targetPhotoIndex];
+  preloadSlide(chosenSlide, true);
+
   document.body.classList.add('is-stage-fading');
 
   setTimeout(() => {
@@ -700,9 +892,22 @@ function closeGallery(targetAlbumIndex, targetPhotoIndex) {
 
     currentAlbumIndex = targetAlbumIndex;
     currentPhotoIndex = targetPhotoIndex;
-    render();
 
-    waitForSpreadImages(() => {
+    const myToken = renderToken + 1;
+    render({ suppressLoadingClass: true }).then((ok) => {
+      if (myToken !== renderToken) {
+        stageSpreadEl.classList.remove('is-flow-prep');
+        isTransitioning = false;
+        return;
+      }
+
+      if (!ok) {
+        stageSpreadEl.classList.remove('is-flow-prep');
+        isTransitioning = false;
+        updateCursorLabel();
+        return;
+      }
+
       void stageSpreadEl.offsetWidth;
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -716,7 +921,7 @@ function closeGallery(targetAlbumIndex, targetPhotoIndex) {
           }, 1650);
         });
       });
-    }, 240);
+    });
   }, 340);
 }
 
@@ -754,7 +959,7 @@ function closeInfo() {
   }, 460);
 }
 
-/* Фаза 2: «Название альбома - 01/06» (24px) стоит в центре фото-зоны */
+/* Фаза 2: «Название альбома - 1/5» (24px) стоит в центре фото-зоны */
 function enterHeroPhase() {
   if (bootPhase !== 'intro') return;
   bootPhase = 'hero';
@@ -774,7 +979,7 @@ function enterHeroPhase() {
   }, HERO_HOLD_MS);
 }
 
-/* Фаза 3: Заголовок плавно сжимается до 16px и без смены текста становится курсором */
+/* Фаза 3: Заголовок плавно сжимается до 16px и становится курсором */
 function startHeroMorph(durationMs = MORPH_DURATION_MS) {
   if (bootPhase !== 'hero') return;
   bootPhase = 'morphing';
@@ -794,7 +999,10 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
   };
 
   setTimeout(() => {
-    waitForSpreadImages(revealPhoto, 260);
+    Promise.race([
+      currentRenderPromise,
+      new Promise((resolve) => setTimeout(resolve, 750))
+    ]).then(revealPhoto);
   }, PHOTO_REVEAL_DELAY_MS);
 
   const startTime = performance.now();
@@ -836,6 +1044,11 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
     isTransitioning = false;
     updateCursorLabel();
     updateMobileCaption();
+
+    // Если первый кадр всё ещё качается после заставки — показываем лоадер
+    if (stageSpreadEl.classList.contains('is-loading') && stageLoaderEl) {
+      stageLoaderEl.hidden = false;
+    }
 
     if (isTouchOnly) {
       setTimeout(() => {
@@ -902,27 +1115,26 @@ async function loadPhotos() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     ALBUMS = normalizePortfolioData(data);
-  } catch (_) {
-    ALBUMS = window.location.protocol === 'file:' ? normalizePortfolioData(FALLBACK_DATA) : [];
+    loadErrorMsg = '';
+  } catch (err) {
+    if (window.location.protocol === 'file:') {
+      ALBUMS = normalizePortfolioData(FALLBACK_DATA);
+      loadErrorMsg = '';
+    } else {
+      ALBUMS = [];
+      loadErrorMsg = 'Не удалось загрузить photos.json. Проверь соединение и обнови страницу.';
+    }
+  } finally {
+    photosLoaded = true;
   }
 
   const pos = parsePositionFromHash(window.location.hash);
   currentAlbumIndex = pos.albumIndex;
   currentPhotoIndex = pos.photoIndex;
-  buildGallery();
   updateNavButtons();
-  render();
+  // Используем время чёрной заставки для предзагрузки ближайших кадров серии
+  render({ deepPreload: true });
 }
-
-function handleImgError(imgEl) {
-  if (imgEl.hidden || !imgEl.getAttribute('src')) return;
-  stageSpreadEl.hidden = true;
-  errorEl.hidden = false;
-  errorEl.textContent = `Файл не найден: ${imgEl.getAttribute('src')}`;
-}
-
-photoEl.addEventListener('error', () => handleImgError(photoEl));
-photoEl2.addEventListener('error', () => handleImgError(photoEl2));
 
 window.addEventListener('hashchange', () => {
   if (!ALBUMS.length) return;
