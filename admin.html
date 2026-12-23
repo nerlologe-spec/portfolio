@@ -32,7 +32,7 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    button, input, select {
+    button, input, select, textarea {
       font: inherit;
       color: inherit;
     }
@@ -137,7 +137,8 @@
 
     .field input[type="text"],
     .field input[type="password"],
-    .field select {
+    .field select,
+    .field textarea {
       width: 100%;
       padding: 9px 11px;
       border: 1px solid var(--border);
@@ -146,8 +147,15 @@
       outline: none;
     }
 
+    .field textarea {
+      resize: vertical;
+      min-height: 76px;
+      line-height: 1.5;
+    }
+
     .field input:focus,
-    .field select:focus {
+    .field select:focus,
+    .field textarea:focus {
       border-color: #0d0d0d;
     }
 
@@ -226,6 +234,150 @@
       display: flex;
       flex-direction: column;
       gap: 20px;
+    }
+
+    /* Переключатель разделов админки */
+    .mode-switcher {
+      display: inline-flex;
+      align-self: flex-start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .mode-tab {
+      border: none;
+      background: transparent;
+      padding: 7px 14px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .mode-tab.is-active {
+      background: #0d0d0d;
+      color: #ffffff;
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Редактор Information */
+    .info-editor-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .info-form-card,
+    .info-preview-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .info-preview-card {
+      position: sticky;
+      top: 76px;
+    }
+
+    .info-subblock {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .links-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .link-row {
+      display: grid;
+      grid-template-columns: minmax(110px, 0.85fr) minmax(0, 1.6fr) auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .link-row input {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface);
+      outline: none;
+      font-size: 12px;
+    }
+
+    .link-row input:focus {
+      border-color: #0d0d0d;
+    }
+
+    .info-preview-stage {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 32px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: #000000;
+    }
+
+    .info-preview-bio {
+      font-size: 16px;
+      line-height: 1.48;
+      letter-spacing: -0.015em;
+      white-space: pre-line;
+    }
+
+    .info-preview-cols {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .info-preview-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: #666666;
+      margin-bottom: 6px;
+    }
+
+    .info-preview-stage a {
+      color: inherit;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.28);
+    }
+
+    .info-preview-text {
+      white-space: pre-line;
+    }
+
+    .info-preview-copy {
+      font-size: 12px;
+      color: #666666;
+    }
+
+    .info-hint {
+      font-size: 11px;
+      color: var(--muted);
     }
 
     /* Панель альбомов */
@@ -637,7 +789,16 @@
     }
 
     @media (max-width: 820px) {
-      .preview-section {
+      .preview-section,
+      .info-editor-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .info-preview-card {
+        position: static;
+      }
+
+      .link-row {
         grid-template-columns: 1fr;
       }
 
@@ -709,119 +870,180 @@
     </header>
 
     <main class="workspace">
-      <!-- Управление альбомами -->
-      <section class="albums-section">
-        <div id="albums-tabs" class="albums-tabs"></div>
+      <div class="mode-switcher" role="tablist">
+        <button type="button" id="tab-portfolio" class="mode-tab is-active" role="tab" aria-selected="true">Альбомы и кадры</button>
+        <button type="button" id="tab-info" class="mode-tab" role="tab" aria-selected="false">Information</button>
+      </div>
 
-        <div id="album-controls" class="album-controls">
-          <div class="field album-name-field">
-            <label for="album-title-input">Название альбома (курсор + заголовок серии + URL)</label>
-            <input id="album-title-input" type="text" placeholder="Например: Obverse">
-            <div class="album-link-row">
-              <span>Прямая ссылка:</span>
-              <span id="album-link-code" class="album-link-code"></span>
-              <button type="button" id="album-copy-link-btn" class="btn-xs">Копировать</button>
+      <!-- Вкладка 1: Альбомы и фотографии -->
+      <div id="portfolio-pane" class="pane">
+        <section class="albums-section">
+          <div id="albums-tabs" class="albums-tabs"></div>
+
+          <div id="album-controls" class="album-controls">
+            <div class="field album-name-field">
+              <label for="album-title-input">Название альбома (курсор + заголовок серии + URL)</label>
+              <input id="album-title-input" type="text" placeholder="Например: Obverse">
+              <div class="album-link-row">
+                <span>Прямая ссылка:</span>
+                <span id="album-link-code" class="album-link-code"></span>
+                <button type="button" id="album-copy-link-btn" class="btn-xs">Копировать</button>
+              </div>
+            </div>
+            <div class="album-btn-group">
+              <button type="button" id="album-left-btn" title="Сдвинуть альбом раньше">← Альбом</button>
+              <button type="button" id="album-right-btn" title="Сдвинуть альбом позже">Альбом →</button>
+              <button type="button" id="album-delete-btn" class="btn-danger">Удалить альбом</button>
             </div>
           </div>
-          <div class="album-btn-group">
-            <button type="button" id="album-left-btn" title="Сдвинуть альбом раньше">← Альбом</button>
-            <button type="button" id="album-right-btn" title="Сдвинуть альбом позже">Альбом →</button>
-            <button type="button" id="album-delete-btn" class="btn-danger">Удалить альбом</button>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- Предпросмотр и инспектор кадра / диптиха -->
-      <section class="preview-section">
-        <div class="stage-mock">
-          <div id="mock-cursor" class="stage-mock-cursor"></div>
-          <div class="stage-mock-area">
-            <div id="mock-spread" class="stage-mock-spread" hidden>
-              <img id="mock-img-1" src="" alt="">
-              <img id="mock-img-2" src="" alt="" hidden>
+        <section class="preview-section">
+          <div class="stage-mock">
+            <div id="mock-cursor" class="stage-mock-cursor"></div>
+            <div class="stage-mock-area">
+              <div id="mock-spread" class="stage-mock-spread" hidden>
+                <img id="mock-img-1" src="" alt="">
+                <img id="mock-img-2" src="" alt="" hidden>
+              </div>
+              <span id="mock-empty" class="stage-mock-empty">Выбери кадр ниже</span>
             </div>
-            <span id="mock-empty" class="stage-mock-empty">Выбери кадр ниже</span>
-          </div>
-          <div class="stage-mock-nav">Catalog — Information</div>
-        </div>
-
-        <div class="inspector">
-          <div id="inspector-title" class="inspector-title">Настройка выбранного экрана</div>
-
-          <div class="field">
-            <label for="insp-album-select">Перенести в альбом</label>
-            <select id="insp-album-select"></select>
+            <div class="stage-mock-nav">Catalog — Information</div>
           </div>
 
-          <div class="field">
-            <label for="insp-scale">Масштаб относительно страницы</label>
-            <div class="scale-row">
-              <input id="insp-scale" type="range" min="35" max="100" step="5" value="100">
-              <span id="insp-scale-val" class="scale-val">100%</span>
+          <div class="inspector">
+            <div id="inspector-title" class="inspector-title">Настройка выбранного экрана</div>
+
+            <div class="field">
+              <label for="insp-album-select">Перенести в альбом</label>
+              <select id="insp-album-select"></select>
             </div>
-            <div class="preset-row">
-              <button type="button" class="preset-btn" data-scale="50">50%</button>
-              <button type="button" class="preset-btn" data-scale="65">65%</button>
-              <button type="button" class="preset-btn" data-scale="80">80%</button>
-              <button type="button" class="preset-btn" data-scale="90">90%</button>
-              <button type="button" class="preset-btn" data-scale="100">100%</button>
+
+            <div class="field">
+              <label for="insp-scale">Масштаб относительно страницы</label>
+              <div class="scale-row">
+                <input id="insp-scale" type="range" min="35" max="100" step="5" value="100">
+                <span id="insp-scale-val" class="scale-val">100%</span>
+              </div>
+              <div class="preset-row">
+                <button type="button" class="preset-btn" data-scale="50">50%</button>
+                <button type="button" class="preset-btn" data-scale="65">65%</button>
+                <button type="button" class="preset-btn" data-scale="80">80%</button>
+                <button type="button" class="preset-btn" data-scale="90">90%</button>
+                <button type="button" class="preset-btn" data-scale="100">100%</button>
+              </div>
+            </div>
+
+            <div id="insp-gap-field" class="field" hidden>
+              <label for="insp-gap">Зазор между фото в диптихе</label>
+              <div class="scale-row">
+                <input id="insp-gap" type="range" min="0" max="80" step="2" value="24">
+                <span id="insp-gap-val" class="scale-val">24px</span>
+              </div>
+              <div class="preset-row">
+                <button type="button" class="preset-btn" data-gap="0">0px</button>
+                <button type="button" class="preset-btn" data-gap="12">12px</button>
+                <button type="button" class="preset-btn" data-gap="24">24px</button>
+                <button type="button" class="preset-btn" data-gap="40">40px</button>
+                <button type="button" class="preset-btn" data-gap="60">60px</button>
+              </div>
+            </div>
+
+            <div class="action-stack">
+              <button type="button" id="diptych-merge-btn" class="btn-xs">Объединить со следующим в диптих</button>
+              <button type="button" id="diptych-add-right-btn" class="btn-xs">+ Правое фото (диптих)</button>
+              <button type="button" id="diptych-swap-btn" class="btn-xs" hidden>Поменять местами ⇄</button>
+              <button type="button" id="diptych-split-btn" class="btn-xs" hidden>Разделить на 2 кадра</button>
+              <input id="diptych-file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+            </div>
+
+            <div class="action-stack">
+              <button type="button" id="og-cover-btn" class="btn-xs">Сделать обложкой ссылки (OG)</button>
+              <span id="og-badge" class="og-badge" hidden>og-cover.jpg готов к публикации</span>
+            </div>
+
+            <div id="insp-meta" class="meta-info"></div>
+          </div>
+        </section>
+
+        <section class="upload-section">
+          <div class="upload-options">
+            <label class="checkbox-row">
+              <input id="passthrough-jpeg" type="checkbox">
+              Загружать готовый JPEG без пережатия (1-в-1)
+            </label>
+            <span class="upload-note">Превью 380px для Catalog создаётся автоматически в любом режиме.</span>
+          </div>
+
+          <div id="dropzone" class="dropzone" role="button" tabindex="0">
+            <strong id="dropzone-title">Добавить фотографии в текущий альбом</strong>
+            <span id="dropzone-hint">Перетащи сюда или кликни. Автосжатие в JPEG (2560px, 93%) + отдельное превью 380px для Catalog.</span>
+            <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          </div>
+        </section>
+
+        <section id="cards-grid" class="cards-grid"></section>
+      </div>
+
+      <!-- Вкладка 2: Редактор Information -->
+      <div id="info-pane" class="pane" hidden>
+        <section class="info-editor-grid">
+          <div class="info-form-card">
+            <div class="inspector-title">Содержимое вкладки Information</div>
+
+            <div class="field">
+              <label for="info-bio-input">Основной текст (биография)</label>
+              <textarea id="info-bio-input" rows="4" placeholder="Короткое описание..."></textarea>
+            </div>
+
+            <div class="info-subblock">
+              <div class="field">
+                <label for="info-contact-label">Колонка 1 — заголовок</label>
+                <input id="info-contact-label" type="text" placeholder="Связь">
+              </div>
+              <div id="info-contacts-list" class="links-list"></div>
+              <div>
+                <button type="button" id="add-contact-btn" class="btn-xs">+ Добавить ссылку</button>
+              </div>
+            </div>
+
+            <div class="info-subblock">
+              <div class="field">
+                <label for="info-profiles-label">Колонка 2 — заголовок</label>
+                <input id="info-profiles-label" type="text" placeholder="Профили">
+              </div>
+              <div id="info-profiles-list" class="links-list"></div>
+              <div>
+                <button type="button" id="add-profile-btn" class="btn-xs">+ Добавить ссылку</button>
+              </div>
+            </div>
+
+            <div class="info-subblock">
+              <div class="field">
+                <label for="info-inquiries-label">Нижний блок — заголовок</label>
+                <input id="info-inquiries-label" type="text" placeholder="Сотрудничество">
+              </div>
+              <div class="field">
+                <label for="info-inquiries-text">Текст (оставь пустым, чтобы скрыть блок)</label>
+                <textarea id="info-inquiries-text" rows="3" placeholder="Открыт к съёмкам..."></textarea>
+              </div>
+            </div>
+
+            <div class="info-subblock">
+              <div class="field">
+                <label for="info-copy-name">Подпись копирайта (после © года)</label>
+                <input id="info-copy-name" type="text" placeholder="Давид Рублёв">
+              </div>
+              <span class="info-hint">Сохраняется в photos.json по кнопке «Опубликовать». Мета-теги превью для Telegram (og:description) остаются в index.html.</span>
             </div>
           </div>
 
-          <!-- Настройка зазора (только для диптиха) -->
-          <div id="insp-gap-field" class="field" hidden>
-            <label for="insp-gap">Зазор между фото в диптихе</label>
-            <div class="scale-row">
-              <input id="insp-gap" type="range" min="0" max="80" step="2" value="24">
-              <span id="insp-gap-val" class="scale-val">24px</span>
-            </div>
-            <div class="preset-row">
-              <button type="button" class="preset-btn" data-gap="0">0px</button>
-              <button type="button" class="preset-btn" data-gap="12">12px</button>
-              <button type="button" class="preset-btn" data-gap="24">24px</button>
-              <button type="button" class="preset-btn" data-gap="40">40px</button>
-              <button type="button" class="preset-btn" data-gap="60">60px</button>
-            </div>
+          <div class="info-preview-card">
+            <div class="inspector-title">Предпросмотр</div>
+            <div id="info-preview-stage" class="info-preview-stage"></div>
           </div>
-
-          <!-- Режим диптиха -->
-          <div class="action-stack">
-            <button type="button" id="diptych-merge-btn" class="btn-xs">Объединить со следующим в диптих</button>
-            <button type="button" id="diptych-add-right-btn" class="btn-xs">+ Правое фото (диптих)</button>
-            <button type="button" id="diptych-swap-btn" class="btn-xs" hidden>Поменять местами ⇄</button>
-            <button type="button" id="diptych-split-btn" class="btn-xs" hidden>Разделить на 2 кадра</button>
-            <input id="diptych-file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-          </div>
-
-          <!-- Обложка Open Graph для Telegram / мессенджеров -->
-          <div class="action-stack">
-            <button type="button" id="og-cover-btn" class="btn-xs">Сделать обложкой ссылки (OG)</button>
-            <span id="og-badge" class="og-badge" hidden>og-cover.jpg готов к публикации</span>
-          </div>
-
-          <div id="insp-meta" class="meta-info"></div>
-        </div>
-      </section>
-
-      <!-- Загрузка в текущий альбом -->
-      <section class="upload-section">
-        <div class="upload-options">
-          <label class="checkbox-row">
-            <input id="passthrough-jpeg" type="checkbox">
-            Загружать готовый JPEG без пережатия (1-в-1)
-          </label>
-          <span class="upload-note">Превью 380px для Catalog создаётся автоматически в любом режиме.</span>
-        </div>
-
-        <div id="dropzone" class="dropzone" role="button" tabindex="0">
-          <strong id="dropzone-title">Добавить фотографии в текущий альбом</strong>
-          <span id="dropzone-hint">Перетащи сюда или кликни. Автосжатие в JPEG (2560px, 93%) + отдельное превью 380px для Catalog.</span>
-          <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
-        </div>
-      </section>
-
-      <!-- Сетка снимков / диптихов текущего альбома -->
-      <section id="cards-grid" class="cards-grid"></section>
+        </section>
+      </div>
     </main>
   </div>
 
@@ -834,10 +1056,38 @@
     const THUMB_QUALITY = 0.82;
     const OUTPUT_MIME = 'image/jpeg';
 
+    const DEFAULT_INFO = {
+      bio: 'Давид Рублёв — фотограф-самоучка из далёкой деревни Парма. Я вырос там, где много тишины и мало лишнего — это до сих пор остаётся в моих портретах и сериях.',
+      contactLabel: 'Связь',
+      contacts: [
+        { label: 'Telegram', url: 'https://t.me/davidrublevphoto?text=Здравствуйте,%20хочу%20узнать%20про%20съёмку' }
+      ],
+      profilesLabel: 'Профили',
+      profiles: [
+        { label: 'Instagram', url: 'https://instagram.com/davidrublevphoto' }
+      ],
+      inquiriesLabel: 'Сотрудничество',
+      inquiriesText: 'Открыт к портретным, редакционным и коммерческим съёмкам. Авторские отпечатки — по запросу.',
+      copyrightName: 'Давид Рублёв'
+    };
+
+    function cloneDefaultInfo() {
+      return {
+        bio: DEFAULT_INFO.bio,
+        contactLabel: DEFAULT_INFO.contactLabel,
+        contacts: DEFAULT_INFO.contacts.map((c) => ({ ...c })),
+        profilesLabel: DEFAULT_INFO.profilesLabel,
+        profiles: DEFAULT_INFO.profiles.map((p) => ({ ...p })),
+        inquiriesLabel: DEFAULT_INFO.inquiriesLabel,
+        inquiriesText: DEFAULT_INFO.inquiriesText,
+        copyrightName: DEFAULT_INFO.copyrightName
+      };
+    }
+
     let config = null; // { owner, repo, branch, token }
     let currentCommitSha = '';
-    // albums: [{ id, title, slides: [{ id, type, scale, gap, images: [{ src, thumb?, pendingBase64?, thumbPendingBase64?, previewUrl?, thumbPreviewUrl?, sizeKb?, thumbKb?, dimensions?, passthrough? }] }] }]
     let albums = [];
+    let infoData = cloneDefaultInfo();
     let deletedSrcs = new Set();
     let pendingOgBase64 = null;
     let selectedAlbumIndex = 0;
@@ -866,6 +1116,23 @@
     const reloadBtn = document.getElementById('reload-btn');
     const publishBtn = document.getElementById('publish-btn');
     const logoutBtn = document.getElementById('logout-btn');
+
+    const tabPortfolio = document.getElementById('tab-portfolio');
+    const tabInfo = document.getElementById('tab-info');
+    const portfolioPane = document.getElementById('portfolio-pane');
+    const infoPane = document.getElementById('info-pane');
+
+    const infoBioInput = document.getElementById('info-bio-input');
+    const infoContactLabelInput = document.getElementById('info-contact-label');
+    const infoContactsList = document.getElementById('info-contacts-list');
+    const addContactBtn = document.getElementById('add-contact-btn');
+    const infoProfilesLabelInput = document.getElementById('info-profiles-label');
+    const infoProfilesList = document.getElementById('info-profiles-list');
+    const addProfileBtn = document.getElementById('add-profile-btn');
+    const infoInquiriesLabelInput = document.getElementById('info-inquiries-label');
+    const infoInquiriesTextInput = document.getElementById('info-inquiries-text');
+    const infoCopyNameInput = document.getElementById('info-copy-name');
+    const infoPreviewStage = document.getElementById('info-preview-stage');
 
     const albumsTabs = document.getElementById('albums-tabs');
     const albumControls = document.getElementById('album-controls');
@@ -968,6 +1235,15 @@
       return Number.isFinite(n) ? Math.min(80, Math.max(0, Math.round(n))) : 24;
     }
 
+    function normalizeLinkUrl(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/^javascript:/i.test(s)) return '';
+      if (/^(https?:|mailto:|tel:)/i.test(s)) return s;
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return `mailto:${s}`;
+      return `https://${s}`;
+    }
+
     function decodeBase64Utf8(base64) {
       const binary = atob(base64.replace(/\s/g, ''));
       const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
@@ -998,6 +1274,223 @@
       dirtyBadge.hidden = !isDirty;
       publishBtn.disabled = !isDirty || isPublishing || isBuildingThumbs;
     }
+
+    function setActiveTab(tab) {
+      const isInfo = tab === 'info';
+      tabPortfolio.classList.toggle('is-active', !isInfo);
+      tabPortfolio.setAttribute('aria-selected', String(!isInfo));
+      tabInfo.classList.toggle('is-active', isInfo);
+      tabInfo.setAttribute('aria-selected', String(isInfo));
+      portfolioPane.hidden = isInfo;
+      infoPane.hidden = !isInfo;
+    }
+
+    tabPortfolio.addEventListener('click', () => setActiveTab('portfolio'));
+    tabInfo.addEventListener('click', () => setActiveTab('info'));
+
+    /* Логика вкладки Information */
+    function normalizeLoadedInfo(raw) {
+      if (!raw || typeof raw !== 'object') return cloneDefaultInfo();
+      const mapLinks = (arr) =>
+        (Array.isArray(arr) ? arr : [])
+          .filter((item) => item && (typeof item.label === 'string' || typeof item.url === 'string'))
+          .map((item) => ({
+            label: typeof item.label === 'string' ? item.label : '',
+            url: typeof item.url === 'string' ? item.url : ''
+          }));
+
+      return {
+        bio: typeof raw.bio === 'string' ? raw.bio : '',
+        contactLabel: typeof raw.contactLabel === 'string' ? raw.contactLabel : '',
+        contacts: mapLinks(raw.contacts),
+        profilesLabel: typeof raw.profilesLabel === 'string' ? raw.profilesLabel : '',
+        profiles: mapLinks(raw.profiles),
+        inquiriesLabel: typeof raw.inquiriesLabel === 'string' ? raw.inquiriesLabel : '',
+        inquiriesText: typeof raw.inquiriesText === 'string' ? raw.inquiriesText : '',
+        copyrightName: typeof raw.copyrightName === 'string' ? raw.copyrightName : ''
+      };
+    }
+
+    function sanitizeInfoForSave(src) {
+      const cleanLinks = (arr) =>
+        (Array.isArray(arr) ? arr : [])
+          .map((item) => ({
+            label: String(item.label || '').trim(),
+            url: normalizeLinkUrl(item.url)
+          }))
+          .filter((item) => item.label && item.url);
+
+      return {
+        bio: String(src.bio || '').trim(),
+        contactLabel: String(src.contactLabel || '').trim(),
+        contacts: cleanLinks(src.contacts),
+        profilesLabel: String(src.profilesLabel || '').trim(),
+        profiles: cleanLinks(src.profiles),
+        inquiriesLabel: String(src.inquiriesLabel || '').trim(),
+        inquiriesText: String(src.inquiriesText || '').trim(),
+        copyrightName: String(src.copyrightName || '').trim()
+      };
+    }
+
+    function renderLinksList(container, listKey) {
+      container.innerHTML = '';
+      const list = infoData[listKey];
+
+      list.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'link-row';
+
+        const labelInp = document.createElement('input');
+        labelInp.type = 'text';
+        labelInp.placeholder = 'Название (напр. Telegram)';
+        labelInp.value = item.label;
+        labelInp.addEventListener('input', (e) => {
+          item.label = e.target.value;
+          markDirty(true);
+          renderInfoPreview();
+        });
+
+        const urlInp = document.createElement('input');
+        urlInp.type = 'text';
+        urlInp.placeholder = 'https://... или email';
+        urlInp.value = item.url;
+        urlInp.addEventListener('input', (e) => {
+          item.url = e.target.value;
+          markDirty(true);
+          renderInfoPreview();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-xs btn-danger';
+        delBtn.textContent = '×';
+        delBtn.title = 'Удалить ссылку';
+        delBtn.addEventListener('click', () => {
+          list.splice(idx, 1);
+          markDirty(true);
+          renderLinksList(container, listKey);
+          renderInfoPreview();
+        });
+
+        row.append(labelInp, urlInp, delBtn);
+        container.appendChild(row);
+      });
+    }
+
+    function renderInfoPreview() {
+      infoPreviewStage.innerHTML = '';
+      const clean = sanitizeInfoForSave(infoData);
+
+      if (clean.bio) {
+        const p = document.createElement('p');
+        p.className = 'info-preview-bio';
+        p.textContent = clean.bio;
+        infoPreviewStage.appendChild(p);
+      }
+
+      if (clean.contacts.length || clean.profiles.length) {
+        const cols = document.createElement('div');
+        cols.className = 'info-preview-cols';
+
+        const appendCol = (heading, items) => {
+          if (!items.length) return;
+          const block = document.createElement('div');
+          if (heading) {
+            const lbl = document.createElement('div');
+            lbl.className = 'info-preview-label';
+            lbl.textContent = heading;
+            block.appendChild(lbl);
+          }
+          items.forEach((it) => {
+            const p = document.createElement('p');
+            const a = document.createElement('a');
+            a.href = it.url;
+            a.textContent = it.label;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            p.appendChild(a);
+            block.appendChild(p);
+          });
+          cols.appendChild(block);
+        };
+
+        appendCol(clean.contactLabel, clean.contacts);
+        appendCol(clean.profilesLabel, clean.profiles);
+        infoPreviewStage.appendChild(cols);
+      }
+
+      if (clean.inquiriesText) {
+        const block = document.createElement('div');
+        if (clean.inquiriesLabel) {
+          const lbl = document.createElement('div');
+          lbl.className = 'info-preview-label';
+          lbl.textContent = clean.inquiriesLabel;
+          block.appendChild(lbl);
+        }
+        const p = document.createElement('p');
+        p.className = 'info-preview-text';
+        p.textContent = clean.inquiriesText;
+        block.appendChild(p);
+        infoPreviewStage.appendChild(block);
+      }
+
+      if (clean.copyrightName) {
+        const copy = document.createElement('div');
+        copy.className = 'info-preview-copy';
+        copy.textContent = `© ${new Date().getFullYear()} ${clean.copyrightName}`;
+        infoPreviewStage.appendChild(copy);
+      }
+
+      if (!infoPreviewStage.childNodes.length) {
+        const empty = document.createElement('span');
+        empty.className = 'stage-mock-empty';
+        empty.textContent = 'Все поля пусты';
+        infoPreviewStage.appendChild(empty);
+      }
+    }
+
+    function syncInfoFormFromState() {
+      infoBioInput.value = infoData.bio;
+      infoContactLabelInput.value = infoData.contactLabel;
+      infoProfilesLabelInput.value = infoData.profilesLabel;
+      infoInquiriesLabelInput.value = infoData.inquiriesLabel;
+      infoInquiriesTextInput.value = infoData.inquiriesText;
+      infoCopyNameInput.value = infoData.copyrightName;
+      renderLinksList(infoContactsList, 'contacts');
+      renderLinksList(infoProfilesList, 'profiles');
+      renderInfoPreview();
+    }
+
+    [
+      [infoBioInput, 'bio'],
+      [infoContactLabelInput, 'contactLabel'],
+      [infoProfilesLabelInput, 'profilesLabel'],
+      [infoInquiriesLabelInput, 'inquiriesLabel'],
+      [infoInquiriesTextInput, 'inquiriesText'],
+      [infoCopyNameInput, 'copyrightName']
+    ].forEach(([el, key]) => {
+      el.addEventListener('input', (e) => {
+        infoData[key] = e.target.value;
+        markDirty(true);
+        renderInfoPreview();
+      });
+    });
+
+    addContactBtn.addEventListener('click', () => {
+      infoData.contacts.push({ label: '', url: '' });
+      markDirty(true);
+      renderLinksList(infoContactsList, 'contacts');
+      const last = infoContactsList.lastElementChild;
+      if (last) last.querySelector('input').focus();
+    });
+
+    addProfileBtn.addEventListener('click', () => {
+      infoData.profiles.push({ label: '', url: '' });
+      markDirty(true);
+      renderLinksList(infoProfilesList, 'profiles');
+      const last = infoProfilesList.lastElementChild;
+      if (last) last.querySelector('input').focus();
+    });
 
     function getCurrentAlbum() {
       return albums[selectedAlbumIndex] || null;
@@ -1130,17 +1623,22 @@
         currentCommitSha = refData.object.sha;
 
         let loadedAlbums = [{ id: uid('alb'), title: 'Album 1', slides: [] }];
+        let loadedInfo = cloneDefaultInfo();
         try {
           const fileData = await ghApi(`/contents/photos.json?ref=${encodeURIComponent(config.branch)}`);
           const jsonText = decodeBase64Utf8(fileData.content);
           const parsed = JSON.parse(jsonText);
           loadedAlbums = normalizeLoadedJson(parsed);
+          if (parsed && !Array.isArray(parsed) && parsed.info) {
+            loadedInfo = normalizeLoadedInfo(parsed.info);
+          }
         } catch (err) {
           if (err.status !== 404) throw err;
           setStatus(appStatus, 'photos.json не найден — будет создан при публикации.');
         }
 
         albums = loadedAlbums;
+        infoData = loadedInfo;
         deletedSrcs = new Set();
         pendingOgBase64 = null;
         ogBadge.hidden = true;
@@ -1148,6 +1646,7 @@
         selectedSlideIndex = albums[0] && albums[0].slides.length ? 0 : -1;
         markDirty(false);
         renderAll();
+        syncInfoFormFromState();
 
         const totalSlides = albums.reduce((sum, a) => sum + a.slides.length, 0);
         setStatus(appStatus, `Загружено альбомов: ${albums.length}, экранов: ${totalSlides}`, 'ok');
@@ -1199,7 +1698,6 @@
       });
     }
 
-    /* Подготовка JPEG (2560px 93% либо оригинал 1-в-1) + отдельная миниатюра 380px JPEG */
     async function processFileToPair(file, keepOriginalJpeg) {
       const img = await loadImageElementFromFile(file);
       const thumb = encodeCanvasVariant(img, THUMB_MAX_EDGE, THUMB_QUALITY);
@@ -1237,7 +1735,6 @@
       });
     }
 
-    /* Генерация недостающих превью для Catalog без пересжатия основных файлов */
     async function buildMissingThumbs() {
       if (isBuildingThumbs || isPublishing) return;
 
@@ -1288,7 +1785,6 @@
       }
     }
 
-    /* Генерация og-cover.jpg (1200x630) из выбранного кадра или диптиха */
     async function generateOgCoverFromSelected() {
       const slide = getCurrentSlide();
       if (!slide) return;
@@ -1401,7 +1897,6 @@
       }
     }
 
-    /* Операции с диптихами */
     function mergeWithNextIntoDiptych() {
       const album = getCurrentAlbum();
       const slide = getCurrentSlide();
@@ -1477,7 +1972,6 @@
       setStatus(appStatus, 'Диптих разделён на два отдельных кадра.', 'ok');
     }
 
-    /* Управление альбомами */
     function addAlbum() {
       albums.push({
         id: uid('alb'),
@@ -1930,8 +2424,10 @@
         });
 
         const slugs = computeAlbumSlugs();
+        const cleanInfo = sanitizeInfoForSave(infoData);
         const payload = {
           version: 3,
+          info: cleanInfo,
           albums: albums.map((alb, idx) => ({
             id: alb.id,
             slug: slugs[idx],
@@ -1993,6 +2489,7 @@
         });
 
         currentCommitSha = newCommit.sha;
+        infoData = normalizeLoadedInfo(cleanInfo);
         allImages.forEach((im) => {
           delete im.pendingBase64;
           delete im.previewUrl;
@@ -2008,6 +2505,7 @@
         ogBadge.hidden = true;
         markDirty(false);
         renderAll();
+        syncInfoFormFromState();
 
         setStatus(appStatus, 'Опубликовано. GitHub Pages обновит сайт через 30–90 сек.', 'ok');
       } catch (err) {
@@ -2095,7 +2593,6 @@
     thumbsBtn.addEventListener('click', buildMissingThumbs);
     passthroughCheckbox.addEventListener('change', updateDropzoneHint);
 
-    /* События зоны загрузки */
     dropzone.addEventListener('click', () => fileInput.click());
     dropzone.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -2120,7 +2617,6 @@
       fileInput.value = '';
     });
 
-    /* Кнопки верхней панели */
     publishBtn.addEventListener('click', publishChanges);
     reloadBtn.addEventListener('click', () => {
       if (isDirty && !confirm('Сбросить несохранённые изменения и загрузить версию с GitHub?')) return;
@@ -2133,6 +2629,7 @@
       sessionStorage.removeItem(STORAGE_KEY);
       config = null;
       albums = [];
+      infoData = cloneDefaultInfo();
       pendingOgBase64 = null;
       markDirty(false);
       appView.hidden = true;
@@ -2141,7 +2638,6 @@
       setStatus(loginStatus, '');
     });
 
-    /* Вход */
     async function connect(cfg, persist) {
       config = cfg;
       loginBtn.disabled = true;
@@ -2189,9 +2685,9 @@
       }
     });
 
-    /* Автологин из сохранённой сессии */
     (function init() {
       updateDropzoneHint();
+      syncInfoFormFromState();
       const saved = localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem(STORAGE_KEY);
       if (!saved) return;
       try {
