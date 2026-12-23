@@ -1,5 +1,25 @@
 {
   "version": 3,
+  "info": {
+    "bio": "Фотограф-самоучка из деревни Парма. Я вырос там, где много тишины и мало лишнего — это до сих пор остаётся в моих портретах и сериях.",
+    "contactLabel": "Связь",
+    "contacts": [
+      {
+        "label": "Telegram",
+        "url": "https://t.me/davidrublevphoto?text=Здравствуйте,%20хочу%20узнать%20про%20съёмку"
+      }
+    ],
+    "profilesLabel": "Профили",
+    "profiles": [
+      {
+        "label": "Instagram",
+        "url": "https://instagram.com/davidrublevphoto"
+      }
+    ],
+    "inquiriesLabel": "Сотрудничество",
+    "inquiriesText": "Открыт к портретным, редакционным и коммерческим съёмкам. Авторские отпечатки — по запросу.",
+    "copyrightName": "Давид Рублёв"
+  },
   "albums": [
     {
       "id": "alb-mxx2x1jp-hc65c",
