@@ -7,7 +7,7 @@
   <title>Admin — Portfolio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #f6f6f6;
@@ -17,7 +17,7 @@
       --muted: #6e6e6e;
       --danger: #b91c1c;
       --ok: #15803d;
-      --font: "Helvetica Neue", "Golos Text", Helvetica, Arial, sans-serif;
+      --font: "Helvetica Neue", "Arimo", Helvetica, Arial, sans-serif;
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -65,6 +65,18 @@
     .btn-primary:hover:not(:disabled) {
       background: #2b2b2b;
       border-color: #2b2b2b;
+    }
+
+    .btn-accent {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #bfdbfe;
+      font-weight: 500;
+    }
+
+    .btn-accent:hover:not(:disabled) {
+      background: #dbeafe;
+      border-color: #60a5fa;
     }
 
     .btn-danger {
@@ -664,6 +676,7 @@
       </div>
       <div class="topbar-actions">
         <a href="./" target="_blank" rel="noopener noreferrer"><button type="button">Открыть сайт</button></a>
+        <button type="button" id="optimize-btn" class="btn-accent" hidden>Оптимизировать старые (WebP + превью)</button>
         <button type="button" id="reload-btn">Обновить из GitHub</button>
         <button type="button" id="publish-btn" class="btn-primary" disabled>Опубликовать</button>
         <button type="button" id="logout-btn">Выйти</button>
@@ -678,7 +691,7 @@
         <div id="album-controls" class="album-controls">
           <div class="field album-name-field">
             <label for="album-title-input">Название альбома (курсор + заголовок серии + URL)</label>
-            <input id="album-title-input" type="text" placeholder="Например: Birds">
+            <input id="album-title-input" type="text" placeholder="Например: Obverse">
             <div class="album-link-row">
               <span>Прямая ссылка:</span>
               <span id="album-link-code" class="album-link-code"></span>
@@ -768,7 +781,7 @@
       <!-- Загрузка в текущий альбом -->
       <div id="dropzone" class="dropzone" role="button" tabindex="0">
         <strong id="dropzone-title">Добавить фотографии в текущий альбом</strong>
-        <span>Перетащи сюда или кликни. Автоматическое сжатие до 2200px (JPEG 88%) перед отправкой в GitHub.</span>
+        <span id="dropzone-hint">Перетащи сюда или кликни. Автосжатие в WebP (2048px, 85%) + отдельное превью 380px для Catalog.</span>
         <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
       </div>
 
@@ -780,12 +793,28 @@
   <script>
     const STORAGE_KEY = 'portfolio_gh_admin_v1';
     const SITE_ORIGIN = 'https://davidrublev.ru';
-    const MAX_IMAGE_EDGE = 2200;
-    const JPEG_QUALITY = 0.88;
+    const MAIN_MAX_EDGE = 2048;
+    const MAIN_QUALITY = 0.85;
+    const THUMB_MAX_EDGE = 380;
+    const THUMB_QUALITY = 0.78;
+
+    const SUPPORTS_WEBP = (() => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 2;
+        c.height = 2;
+        return c.toDataURL('image/webp').startsWith('data:image/webp');
+      } catch (_) {
+        return false;
+      }
+    })();
+
+    const OUTPUT_MIME = SUPPORTS_WEBP ? 'image/webp' : 'image/jpeg';
+    const OUTPUT_EXT = SUPPORTS_WEBP ? 'webp' : 'jpg';
 
     let config = null; // { owner, repo, branch, token }
     let currentCommitSha = '';
-    // albums: [{ id, title, slides: [{ id, type: 'single'|'diptych', scale, gap, images: [{ src, pendingBase64?, previewUrl?, sizeKb?, dimensions? }] }] }]
+    // albums: [{ id, title, slides: [{ id, type, scale, gap, images: [{ src, thumb?, pendingBase64?, thumbPendingBase64?, previewUrl?, thumbPreviewUrl?, sizeKb?, thumbKb?, dimensions? }] }] }]
     let albums = [];
     let deletedSrcs = new Set();
     let pendingOgBase64 = null;
@@ -793,7 +822,9 @@
     let selectedSlideIndex = -1;
     let isDirty = false;
     let isPublishing = false;
+    let isOptimizing = false;
     let dragIndex = -1;
+    let fileSeq = 0;
 
     const loginView = document.getElementById('login-view');
     const loginForm = document.getElementById('login-form');
@@ -809,6 +840,7 @@
     const repoBadge = document.getElementById('repo-badge');
     const dirtyBadge = document.getElementById('dirty-badge');
     const appStatus = document.getElementById('app-status');
+    const optimizeBtn = document.getElementById('optimize-btn');
     const reloadBtn = document.getElementById('reload-btn');
     const publishBtn = document.getElementById('publish-btn');
     const logoutBtn = document.getElementById('logout-btn');
@@ -845,8 +877,13 @@
 
     const dropzone = document.getElementById('dropzone');
     const dropzoneTitle = document.getElementById('dropzone-title');
+    const dropzoneHint = document.getElementById('dropzone-hint');
     const fileInput = document.getElementById('file-input');
     const cardsGrid = document.getElementById('cards-grid');
+
+    if (!SUPPORTS_WEBP) {
+      dropzoneHint.textContent = 'Перетащи сюда или кликни. Автосжатие до 2048px (JPEG 85%) + превью 380px для Catalog.';
+    }
 
     const CYRILLIC_MAP = {
       а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z',
@@ -885,8 +922,16 @@
       return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
     }
 
+    function generateImagePaths() {
+      const id = `p-${Date.now()}-${(++fileSeq).toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      return {
+        src: `images/${id}.${OUTPUT_EXT}`,
+        thumb: `images/thumbs/${id}.${OUTPUT_EXT}`
+      };
+    }
+
     function formatNum(n) {
-      return String(n).padStart(2, '0');
+      return String(n);
     }
 
     function clampScale(v) {
@@ -917,7 +962,7 @@
     function markDirty(flag = true) {
       isDirty = flag;
       dirtyBadge.hidden = !isDirty;
-      publishBtn.disabled = !isDirty || isPublishing;
+      publishBtn.disabled = !isDirty || isPublishing || isOptimizing;
     }
 
     function getCurrentAlbum() {
@@ -930,10 +975,30 @@
     }
 
     function getPreviewCursorLabel(album, slideIndex) {
-      if (!album || !album.slides[slideIndex]) return '00/00';
+      if (!album || !album.slides[slideIndex]) return '0/0';
       const num = `${formatNum(slideIndex + 1)}/${formatNum(album.slides.length)}`;
       const name = album.title.trim();
       return name ? `${name} - ${num}` : num;
+    }
+
+    function needsOptimization(imgObj) {
+      if (!imgObj || imgObj.pendingBase64) return false;
+      const missingThumb = !imgObj.thumb;
+      const notWebp = SUPPORTS_WEBP && !/\.webp$/i.test(imgObj.src);
+      return missingThumb || notWebp;
+    }
+
+    function updateOptimizeButton() {
+      const count = albums
+        .flatMap((a) => a.slides)
+        .flatMap((s) => s.images)
+        .filter(needsOptimization).length;
+
+      optimizeBtn.hidden = count === 0;
+      optimizeBtn.disabled = isPublishing || isOptimizing;
+      if (count > 0) {
+        optimizeBtn.textContent = `Оптимизировать старые (${count})`;
+      }
     }
 
     async function ghApi(endpoint, options = {}) {
@@ -963,10 +1028,21 @@
       return res.json();
     }
 
+    function rawGithubUrl(path) {
+      if (!currentCommitSha) return path;
+      return `https://raw.githubusercontent.com/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/${currentCommitSha}/${encodePath(path)}`;
+    }
+
     function getImagePreviewSrc(imgObj) {
       if (imgObj.previewUrl) return imgObj.previewUrl;
-      if (!currentCommitSha) return imgObj.src;
-      return `https://raw.githubusercontent.com/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/${currentCommitSha}/${encodePath(imgObj.src)}`;
+      return rawGithubUrl(imgObj.src);
+    }
+
+    function getThumbPreviewSrc(imgObj) {
+      if (imgObj.thumbPreviewUrl) return imgObj.thumbPreviewUrl;
+      if (imgObj.previewUrl) return imgObj.previewUrl;
+      if (imgObj.thumb) return rawGithubUrl(imgObj.thumb);
+      return rawGithubUrl(imgObj.src);
     }
 
     function normalizeLoadedJson(parsed) {
@@ -975,9 +1051,13 @@
           .filter((x) => x && typeof x.src === 'string' && x.src.trim())
           .map((x) => {
             const src = x.src.trim();
+            const thumb = typeof x.thumb === 'string' && x.thumb.trim() ? x.thumb.trim() : '';
             const src2 = typeof x.src2 === 'string' && x.src2.trim() ? x.src2.trim() : '';
+            const thumb2 = typeof x.thumb2 === 'string' && x.thumb2.trim() ? x.thumb2.trim() : '';
             const isDiptych = (x.type === 'diptych' || Boolean(src2)) && Boolean(src2);
-            const images = isDiptych ? [{ src }, { src: src2 }] : [{ src }];
+            const images = isDiptych
+              ? [{ src, thumb }, { src: src2, thumb: thumb2 }]
+              : [{ src, thumb }];
             return {
               id: uid('sl'),
               type: isDiptych ? 'diptych' : 'single',
@@ -1040,32 +1120,46 @@
       }
     }
 
-    /* Клиентское сжатие изображений до 2200px JPEG */
-    function compressImage(file) {
+    function encodeCanvasVariant(img, maxEdge, quality) {
+      const { naturalWidth: w, naturalHeight: h } = img;
+      const ratio = Math.min(1, maxEdge / Math.max(w, h));
+      const targetW = Math.max(1, Math.round(w * ratio));
+      const targetH = Math.max(1, Math.round(h * ratio));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      const dataUrl = canvas.toDataURL(OUTPUT_MIME, quality);
+      const base64 = dataUrl.split(',')[1];
+      const sizeKb = Math.round((base64.length * 0.75) / 1024);
+
+      return { dataUrl, base64, width: targetW, height: targetH, sizeKb };
+    }
+
+    function encodeImagePairFromElement(img) {
+      const main = encodeCanvasVariant(img, MAIN_MAX_EDGE, MAIN_QUALITY);
+      const thumb = encodeCanvasVariant(img, THUMB_MAX_EDGE, THUMB_QUALITY);
+      return { main, thumb };
+    }
+
+    /* Клиентское сжатие файла в WebP + отдельное превью для Catalog */
+    function compressFileToPair(file) {
       return new Promise((resolve, reject) => {
         const objectUrl = URL.createObjectURL(file);
         const img = new Image();
 
         img.onload = () => {
           URL.revokeObjectURL(objectUrl);
-          const { naturalWidth: w, naturalHeight: h } = img;
-          const ratio = Math.min(1, MAX_IMAGE_EDGE / Math.max(w, h));
-          const targetW = Math.max(1, Math.round(w * ratio));
-          const targetH = Math.max(1, Math.round(h * ratio));
-
-          const canvas = document.createElement('canvas');
-          canvas.width = targetW;
-          canvas.height = targetH;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, targetW, targetH);
-          ctx.drawImage(img, 0, 0, targetW, targetH);
-
-          const dataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
-          const base64 = dataUrl.split(',')[1];
-          const sizeKb = Math.round((base64.length * 0.75) / 1024);
-
-          resolve({ dataUrl, base64, width: targetW, height: targetH, sizeKb });
+          try {
+            resolve(encodeImagePairFromElement(img));
+          } catch (err) {
+            reject(err);
+          }
         };
 
         img.onerror = () => {
@@ -1084,9 +1178,75 @@
           img.crossOrigin = 'anonymous';
         }
         img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error('Не удалось загрузить изображение для обложки.'));
+        img.onerror = () => reject(new Error(`Не удалось загрузить: ${src}`));
         img.src = src;
       });
+    }
+
+    /* Автоматическая конвертация старых JPEG в WebP + генерация миниатюр */
+    async function optimizeExistingImages() {
+      if (isOptimizing || isPublishing) return;
+
+      const targets = albums
+        .flatMap((a) => a.slides)
+        .flatMap((s) => s.images)
+        .filter(needsOptimization);
+
+      if (!targets.length) return;
+      if (!confirm(`Перекодировать ${targets.length} старых фото в WebP и создать миниатюры для Catalog? После этого нужно будет нажать «Опубликовать».`)) {
+        return;
+      }
+
+      isOptimizing = true;
+      updateOptimizeButton();
+      reloadBtn.disabled = true;
+      publishBtn.disabled = true;
+
+      let done = 0;
+      let failed = 0;
+
+      try {
+        for (const im of targets) {
+          setStatus(appStatus, `Оптимизация (${done + 1}/${targets.length}): ${im.src}...`);
+          try {
+            const imgEl = await loadCorsImage(getImagePreviewSrc(im));
+            const { main, thumb } = encodeImagePairFromElement(imgEl);
+            const oldSrc = im.src;
+            const oldThumb = im.thumb;
+            const paths = generateImagePaths();
+
+            if (oldSrc) deletedSrcs.add(oldSrc);
+            if (oldThumb) deletedSrcs.add(oldThumb);
+
+            im.src = paths.src;
+            im.thumb = paths.thumb;
+            im.pendingBase64 = main.base64;
+            im.previewUrl = main.dataUrl;
+            im.thumbPendingBase64 = thumb.base64;
+            im.thumbPreviewUrl = thumb.dataUrl;
+            im.sizeKb = main.sizeKb;
+            im.thumbKb = thumb.sizeKb;
+            im.dimensions = `${main.width}×${main.height}`;
+            done++;
+          } catch (_) {
+            failed++;
+          }
+        }
+
+        if (done > 0) {
+          markDirty(true);
+          renderAll();
+          const note = failed ? ` (ошибок: ${failed})` : '';
+          setStatus(appStatus, `Оптимизировано фото: ${done}${note}. Нажми «Опубликовать».`, 'ok');
+        } else {
+          setStatus(appStatus, 'Не удалось загрузить исходники для оптимизации.', 'error');
+        }
+      } finally {
+        isOptimizing = false;
+        reloadBtn.disabled = false;
+        markDirty(isDirty);
+        updateOptimizeButton();
+      }
     }
 
     /* Генерация og-cover.jpg (1200x630) из выбранного кадра или диптиха */
@@ -1166,19 +1326,23 @@
 
       for (const file of files) {
         try {
-          const result = await compressImage(file);
-          const filename = `images/p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`;
+          const { main, thumb } = await compressFileToPair(file);
+          const paths = generateImagePaths();
           album.slides.push({
             id: uid('sl'),
             type: 'single',
             scale: 100,
             gap: 24,
             images: [{
-              src: filename,
-              pendingBase64: result.base64,
-              previewUrl: result.dataUrl,
-              sizeKb: result.sizeKb,
-              dimensions: `${result.width}×${result.height}`
+              src: paths.src,
+              thumb: paths.thumb,
+              pendingBase64: main.base64,
+              previewUrl: main.dataUrl,
+              thumbPendingBase64: thumb.base64,
+              thumbPreviewUrl: thumb.dataUrl,
+              sizeKb: main.sizeKb,
+              thumbKb: thumb.sizeKb,
+              dimensions: `${main.width}×${main.height}`
             }]
           });
           added++;
@@ -1220,16 +1384,20 @@
 
       setStatus(appStatus, 'Сжатие правого фото для диптиха...');
       try {
-        const result = await compressImage(file);
-        const filename = `images/p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.jpg`;
+        const { main, thumb } = await compressFileToPair(file);
+        const paths = generateImagePaths();
         slide.type = 'diptych';
         slide.gap = clampGap(slide.gap);
         slide.images.push({
-          src: filename,
-          pendingBase64: result.base64,
-          previewUrl: result.dataUrl,
-          sizeKb: result.sizeKb,
-          dimensions: `${result.width}×${result.height}`
+          src: paths.src,
+          thumb: paths.thumb,
+          pendingBase64: main.base64,
+          previewUrl: main.dataUrl,
+          thumbPendingBase64: thumb.base64,
+          thumbPreviewUrl: thumb.dataUrl,
+          sizeKb: main.sizeKb,
+          thumbKb: thumb.sizeKb,
+          dimensions: `${main.width}×${main.height}`
         });
         markDirty(true);
         renderAll();
@@ -1292,6 +1460,12 @@
       renderAll();
     }
 
+    function markImageForDeletion(im) {
+      if (!im) return;
+      if (!im.pendingBase64 && im.src) deletedSrcs.add(im.src);
+      if (!im.thumbPendingBase64 && im.thumb) deletedSrcs.add(im.thumb);
+    }
+
     function deleteCurrentAlbum() {
       const album = getCurrentAlbum();
       if (!album) return;
@@ -1300,9 +1474,7 @@
       }
 
       album.slides.forEach((sl) => {
-        sl.images.forEach((im) => {
-          if (!im.pendingBase64) deletedSrcs.add(im.src);
-        });
+        sl.images.forEach(markImageForDeletion);
       });
 
       albums.splice(selectedAlbumIndex, 1);
@@ -1396,7 +1568,7 @@
       if (!slide || !album) {
         mockSpread.hidden = true;
         mockEmpty.hidden = false;
-        mockCursor.textContent = '00/00';
+        mockCursor.textContent = '0/0';
         inspectorTitle.textContent = 'Настройка выбранного экрана';
         inspAlbumSelect.disabled = true;
         inspScale.value = 100;
@@ -1458,7 +1630,11 @@
 
       const metaParts = slide.images.map((im, idx) => {
         const prefix = isDiptych ? (idx === 0 ? 'Л: ' : 'П: ') : '';
-        const extra = [im.dimensions, im.sizeKb ? `${im.sizeKb} КБ` : ''].filter(Boolean).join(', ');
+        const extra = [
+          im.dimensions,
+          im.sizeKb ? `${im.sizeKb} КБ` : '',
+          im.thumbKb ? `превью ${im.thumbKb} КБ` : (im.thumb ? 'есть превью' : 'без превью')
+        ].filter(Boolean).join(', ');
         return `${prefix}${im.src}${extra ? ` (${extra})` : ''}`;
       });
       inspMeta.textContent = metaParts.join(' · ');
@@ -1479,9 +1655,7 @@
       if (!album) return;
       const slide = album.slides[index];
       if (!slide) return;
-      slide.images.forEach((im) => {
-        if (!im.pendingBase64) deletedSrcs.add(im.src);
-      });
+      slide.images.forEach(markImageForDeletion);
       album.slides.splice(index, 1);
       if (selectedSlideIndex >= album.slides.length) {
         selectedSlideIndex = album.slides.length - 1;
@@ -1512,8 +1686,9 @@
 
         slide.images.forEach((im) => {
           const img = document.createElement('img');
-          img.src = getImagePreviewSrc(im);
+          img.src = getThumbPreviewSrc(im);
           img.alt = im.src;
+          img.loading = 'lazy';
           media.appendChild(img);
         });
 
@@ -1615,11 +1790,12 @@
       renderAlbumsBar();
       renderGrid();
       updateInspector();
+      updateOptimizeButton();
     }
 
-    /* Атомарная публикация через GitHub Git Data API (1 коммит: новые фото + og-cover.jpg + photos.json) */
+    /* Атомарная публикация через GitHub Git Data API (1 коммит: новые фото + превью + og-cover.jpg + photos.json) */
     async function publishChanges() {
-      if (isPublishing || !isDirty) return;
+      if (isPublishing || isOptimizing || !isDirty) return;
 
       const allSlides = albums.flatMap((a) => a.slides);
       const allImages = allSlides.flatMap((s) => s.images);
@@ -1631,6 +1807,7 @@
       isPublishing = true;
       publishBtn.disabled = true;
       reloadBtn.disabled = true;
+      optimizeBtn.disabled = true;
 
       try {
         setStatus(appStatus, '1/4 Получение текущего состояния ветки...');
@@ -1644,20 +1821,29 @@
         const existingPaths = new Set((treeData.tree || []).map((entry) => entry.path));
 
         const treeEntries = [];
-        const pendingItems = allImages.filter((im) => im.pendingBase64);
+        const pendingUploads = [];
 
-        for (let i = 0; i < pendingItems.length; i++) {
-          const item = pendingItems[i];
-          setStatus(appStatus, `2/4 Загрузка новых фото (${i + 1}/${pendingItems.length})...`);
+        allImages.forEach((im) => {
+          if (im.pendingBase64) {
+            pendingUploads.push({ path: im.src, base64: im.pendingBase64 });
+          }
+          if (im.thumbPendingBase64 && im.thumb) {
+            pendingUploads.push({ path: im.thumb, base64: im.thumbPendingBase64 });
+          }
+        });
+
+        for (let i = 0; i < pendingUploads.length; i++) {
+          const item = pendingUploads[i];
+          setStatus(appStatus, `2/4 Загрузка файлов (${i + 1}/${pendingUploads.length})...`);
           const blob = await ghApi('/git/blobs', {
             method: 'POST',
             body: JSON.stringify({
-              content: item.pendingBase64,
+              content: item.base64,
               encoding: 'base64'
             })
           });
           treeEntries.push({
-            path: item.src,
+            path: item.path,
             mode: '100644',
             type: 'blob',
             sha: blob.sha
@@ -1681,9 +1867,14 @@
           });
         }
 
-        const activeSrcs = new Set(allImages.map((im) => im.src));
+        const activePaths = new Set();
+        allImages.forEach((im) => {
+          if (im.src) activePaths.add(im.src);
+          if (im.thumb) activePaths.add(im.thumb);
+        });
+
         deletedSrcs.forEach((src) => {
-          if (!activeSrcs.has(src) && existingPaths.has(src)) {
+          if (!activePaths.has(src) && existingPaths.has(src)) {
             treeEntries.push({
               path: src,
               mode: '100644',
@@ -1702,18 +1893,23 @@
             title: alb.title.trim(),
             photos: alb.slides.map((sl) => {
               if (sl.type === 'diptych' && sl.images.length === 2) {
-                return {
+                const entry = {
                   type: 'diptych',
                   src: sl.images[0].src,
                   src2: sl.images[1].src,
                   scale: clampScale(sl.scale),
                   gap: clampGap(sl.gap)
                 };
+                if (sl.images[0].thumb) entry.thumb = sl.images[0].thumb;
+                if (sl.images[1].thumb) entry.thumb2 = sl.images[1].thumb;
+                return entry;
               }
-              return {
+              const entry = {
                 src: sl.images[0].src,
                 scale: clampScale(sl.scale)
               };
+              if (sl.images[0].thumb) entry.thumb = sl.images[0].thumb;
+              return entry;
             })
           }))
         };
@@ -1755,7 +1951,10 @@
         allImages.forEach((im) => {
           delete im.pendingBase64;
           delete im.previewUrl;
+          delete im.thumbPendingBase64;
+          delete im.thumbPreviewUrl;
           delete im.sizeKb;
+          delete im.thumbKb;
           delete im.dimensions;
         });
         deletedSrcs.clear();
@@ -1771,6 +1970,7 @@
         isPublishing = false;
         reloadBtn.disabled = false;
         publishBtn.disabled = !isDirty;
+        updateOptimizeButton();
       }
     }
 
@@ -1846,6 +2046,7 @@
     diptychSwapBtn.addEventListener('click', swapDiptychSides);
     diptychSplitBtn.addEventListener('click', splitDiptych);
     ogCoverBtn.addEventListener('click', generateOgCoverFromSelected);
+    optimizeBtn.addEventListener('click', optimizeExistingImages);
 
     /* События зоны загрузки */
     dropzone.addEventListener('click', () => fileInput.click());
