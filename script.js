@@ -1109,12 +1109,116 @@ function runIntro() {
   }, exitAt + 600);
 }
 
+function normalizeInfoUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s || /^javascript:/i.test(s)) return '';
+  if (/^(https?:|mailto:|tel:)/i.test(s)) return s;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return `mailto:${s}`;
+  return `https://${s}`;
+}
+
+function renderInfoPanel(info) {
+  if (!infoPanel || !info || typeof info !== 'object') return;
+
+  const frag = document.createDocumentFragment();
+  const bio = typeof info.bio === 'string' ? info.bio.trim() : '';
+  const contactLabel = typeof info.contactLabel === 'string' ? info.contactLabel.trim() : '';
+  const profilesLabel = typeof info.profilesLabel === 'string' ? info.profilesLabel.trim() : '';
+  const inquiriesLabel = typeof info.inquiriesLabel === 'string' ? info.inquiriesLabel.trim() : '';
+  const inquiriesText = typeof info.inquiriesText === 'string' ? info.inquiriesText.trim() : '';
+  const copyrightName = typeof info.copyrightName === 'string' ? info.copyrightName.trim() : '';
+
+  const parseLinks = (arr) =>
+    (Array.isArray(arr) ? arr : [])
+      .map((item) => ({
+        label: item && typeof item.label === 'string' ? item.label.trim() : '',
+        url: item ? normalizeInfoUrl(item.url) : ''
+      }))
+      .filter((item) => item.label && item.url);
+
+  const contacts = parseLinks(info.contacts);
+  const profiles = parseLinks(info.profiles);
+
+  if (bio) {
+    const p = document.createElement('p');
+    p.className = 'info-bio';
+    p.style.whiteSpace = 'pre-line';
+    p.textContent = bio;
+    frag.appendChild(p);
+  }
+
+  if (contacts.length || profiles.length) {
+    const grid = document.createElement('div');
+    grid.className = 'info-grid';
+
+    const appendColumn = (heading, items) => {
+      if (!items.length) return;
+      const block = document.createElement('div');
+      block.className = 'info-block';
+      if (heading) {
+        const lbl = document.createElement('div');
+        lbl.className = 'info-label';
+        lbl.textContent = heading;
+        block.appendChild(lbl);
+      }
+      items.forEach((it) => {
+        const p = document.createElement('p');
+        const a = document.createElement('a');
+        a.href = it.url;
+        a.textContent = it.label;
+        if (/^https?:/i.test(it.url)) {
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+        }
+        p.appendChild(a);
+        block.appendChild(p);
+      });
+      grid.appendChild(block);
+    };
+
+    appendColumn(contactLabel, contacts);
+    appendColumn(profilesLabel, profiles);
+    frag.appendChild(grid);
+  }
+
+  if (inquiriesText) {
+    const block = document.createElement('div');
+    block.className = 'info-block';
+    if (inquiriesLabel) {
+      const lbl = document.createElement('div');
+      lbl.className = 'info-label';
+      lbl.textContent = inquiriesLabel;
+      block.appendChild(lbl);
+    }
+    const p = document.createElement('p');
+    p.style.whiteSpace = 'pre-line';
+    p.textContent = inquiriesText;
+    block.appendChild(p);
+    frag.appendChild(block);
+  }
+
+  if (copyrightName) {
+    const copy = document.createElement('div');
+    copy.className = 'info-copy';
+    copy.textContent = `© ${new Date().getFullYear()} ${copyrightName}`;
+    frag.appendChild(copy);
+  }
+
+  if (frag.childNodes.length) {
+    infoPanel.innerHTML = '';
+    infoPanel.appendChild(frag);
+  }
+}
+
 async function loadPhotos() {
   try {
     const res = await fetch(`photos.json?v=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     ALBUMS = normalizePortfolioData(data);
+    if (data && !Array.isArray(data) && data.info) {
+      renderInfoPanel(data.info);
+    }
     loadErrorMsg = '';
   } catch (err) {
     if (window.location.protocol === 'file:') {
@@ -1132,7 +1236,6 @@ async function loadPhotos() {
   currentAlbumIndex = pos.albumIndex;
   currentPhotoIndex = pos.photoIndex;
   updateNavButtons();
-  // Используем время чёрной заставки для предзагрузки ближайших кадров серии
   render({ deepPreload: true });
 }
 
