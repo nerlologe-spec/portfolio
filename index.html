@@ -1,23 +1,23 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>David Rublev — Photog\rapher</title>
-  <meta name="description" content="David Rublev is an independent photographer working across portraiture, editorial commissions, and personal visual studies.">
+  <title>David Rublev — Photographer</title>
+  <meta name="description" content="Давид Рублёв — фотограф-самоучка из далёкой деревни Парма. Портреты и авторские серии.">
 
   <!-- Open Graph / Telegram / соцсети -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://davidrublev.ru/">
   <meta property="og:site_name" content="David Rublev">
   <meta property="og:title" content="David Rublev — Photographer">
-  <meta property="og:description" content="Portraiture, editorial commissions, and personal visual studies.">
+  <meta property="og:description" content="Фотограф-самоучка из далёкой деревни Парма. Портреты и авторские серии.">
   <meta property="og:image" content="https://davidrublev.ru/og-cover.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="David Rublev — Photographer">
-  <meta name="twitter:description" content="Portraiture, editorial commissions, and personal visual studies.">
+  <meta name="twitter:description" content="Фотограф-самоучка из далёкой деревни Парма. Портреты и авторские серии.">
   <meta name="twitter:image" content="https://davidrublev.ru/og-cover.jpg">
 
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -37,9 +37,10 @@
   <main class="stage" id="stage">
     <div class="stage-frame" id="stage-frame">
       <div class="stage-spread" id="stage-spread">
-        <img id="photo" class="stage-photo" src="" alt="">
-        <img id="photo-2" class="stage-photo stage-photo-second" src="" alt="" hidden>
+        <img id="photo" class="stage-photo" src="" alt="" decoding="async">
+        <img id="photo-2" class="stage-photo stage-photo-second" src="" alt="" decoding="async" hidden>
       </div>
+      <div id="stage-loader" class="stage-loader" hidden aria-hidden="true"></div>
       <div id="photo-error" class="photo-error" hidden></div>
     </div>
 
@@ -54,31 +55,31 @@
   <section id="info-overlay" class="info-overlay" aria-label="Information" hidden>
     <div id="info-panel" class="info-panel">
       <p class="info-bio">
-        David Rublev is an independent photographer working across portraiture, editorial commissions, and personal visual studies.
+        Давид Рублёв — фотограф-самоучка из далёкой деревни Парма. Я вырос там, где много тишины и мало лишнего — это до сих пор остаётся в моих портретах и сериях.
       </p>
 
       <div class="info-grid">
         <div class="info-block">
-          <div class="info-label">Contact</div>
+          <div class="info-label">Связь</div>
           <p><a href="https://t.me/davidrublevphoto?text=Здравствуйте,%20хочу%20узнать%20про%20съёмку" target="_blank" rel="noopener noreferrer">Telegram</a></p>
         </div>
 
         <div class="info-block">
-          <div class="info-label">Profiles</div>
+          <div class="info-label">Профили</div>
           <p><a href="https://instagram.com/davidrublevphoto" target="_blank" rel="noopener noreferrer">Instagram</a></p>
         </div>
       </div>
 
       <div class="info-block">
-        <div class="info-label">Inquiries</div>
-        <p>Available for editorial and commercial commissions. Prints available upon request.</p>
+        <div class="info-label">Сотрудничество</div>
+        <p>Открыт к портретным, редакционным и коммерческим съёмкам. Авторские отпечатки — по запросу.</p>
       </div>
 
-      <div class="info-copy">&copy; <span id="year"></span> David Rublev</div>
+      <div class="info-copy">&copy; <span id="year"></span> Давид Рублёв</div>
     </div>
   </section>
 
-<div class="bottom-nav-wrap">
+  <div class="bottom-nav-wrap">
     <nav class="bottom-nav" id="bottom-nav" aria-label="Navigation">
       <button type="button" id="gallery-toggle" class="nav-btn">Catalog</button>
       <span class="nav-sep" aria-hidden="true"></span>
