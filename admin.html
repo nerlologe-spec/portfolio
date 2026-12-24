@@ -495,8 +495,16 @@
           <div id="albums-tabs" class="albums-tabs"></div>
           <div id="album-controls" class="album-controls">
             <div class="field album-name-field">
-              <label for="album-title-input">Название альбома (курсор + заголовок серии + URL)</label>
-              <input id="album-title-input" type="text" placeholder="Например: Obverse">
+              <div class="row-2">
+                <div class="field">
+                  <label for="album-title-input">Название альбома (курсор + URL)</label>
+                  <input id="album-title-input" type="text" placeholder="Например: Obverse">
+                </div>
+                <div class="field">
+                  <label for="album-location-input">Локация (при смене альбома)</label>
+                  <input id="album-location-input" type="text" placeholder="Парма, Усинск, Пятигорск">
+                </div>
+              </div>
               <div class="album-link-row">
                 <span>Прямая ссылка:</span>
                 <span id="album-link-code" class="album-link-code"></span>
