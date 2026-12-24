@@ -1,20 +1,18 @@
 const FALLBACK_DATA = {
   version: 3,
-  albums: [
-    {
-      id: 'default',
-      slug: 'selected',
-      title: 'Selected',
-      photos: [
-        { src: 'images/01.jpg', scale: 100 },
-        { src: 'images/02.jpg', scale: 100 },
-        { src: 'images/03.jpg', scale: 100 }
-      ]
-    }
-  ]
+  albums: [{
+    id: 'default',
+    slug: 'selected',
+    title: 'Selected',
+    location: '',
+    photos: [
+      { src: 'images/01.jpg', scale: 100 },
+      { src: 'images/02.jpg', scale: 100 },
+      { src: 'images/03.jpg', scale: 100 }
+    ]
+  }]
 };
 
-/* Тайминги (мс) и лимиты */
 const LOOP_ALBUMS = true;
 const INTRO_NAME_DELAY = 180;
 const INTRO_ROLE_DELAY = 680;
@@ -22,7 +20,7 @@ const INTRO_WORD_ANIM_MS = 720;
 const INTRO_HOLD_AFTER_TEXT = 1300;
 const INTRO_MAX_JSON_WAIT_MS = 1800;
 const HERO_HOLD_MS = 950;
-const ALBUM_HERO_HOLD_MS = 750;
+const ALBUM_HERO_HOLD_MS = 950;
 const MORPH_DURATION_MS = 1050;
 const ALBUM_MORPH_DURATION_MS = 920;
 const PHOTO_REVEAL_DELAY_MS = 220;
@@ -33,42 +31,42 @@ const IMAGE_TIMEOUT_MS = 25000;
 const BG_THUMB_CONCURRENCY = 2;
 const BG_FULL_CONCURRENCY = 1;
 const NORMAL_CURSOR_SCALE = 16 / 24;
-
 const IS_FILE_PROTOCOL = window.location.protocol === 'file:';
 
-let ALBUMS = []; // [{ id, slug, title, photos: [{ type, src, thumb, w, h, src2, thumb2, w2, h2, scale, gap }] }]
+let ALBUMS = [];
 
-const introEl = document.getElementById('intro');
-const introNameEl = document.getElementById('intro-name');
-const introRoleEl = document.getElementById('intro-role');
-const stageEl = document.getElementById('stage');
-const stageFrameEl = document.getElementById('stage-frame');
-const stageSpreadEl = document.getElementById('stage-spread');
-const stageLoaderEl = document.getElementById('stage-loader');
-const heroLocationEl = document.getElementById('hero-location');
-const photoEl = document.getElementById('photo');
-const photoEl2 = document.getElementById('photo-2');
-const errorEl = document.getElementById('photo-error');
-const zonePrev = document.getElementById('zone-prev');
-const zoneNext = document.getElementById('zone-next');
-const galleryOverlay = document.getElementById('gallery-overlay');
-const galleryGrid = document.getElementById('gallery-grid');
-const infoOverlay = document.getElementById('info-overlay');
-const infoPanel = document.getElementById('info-panel');
-const bottomNav = document.getElementById('bottom-nav');
-const mobileCaptionEl = document.getElementById('mobile-caption');
-const galleryToggle = document.getElementById('gallery-toggle');
-const infoToggle = document.getElementById('info-toggle');
-const cursorEl = document.getElementById('cursor');
-const cursorMotionEl = document.getElementById('cursor-motion');
-const cursorScaleEl = document.getElementById('cursor-scale');
-const cursorTextEl = document.getElementById('cursor-text');
+const $ = (id) => document.getElementById(id);
+const introEl = $('intro');
+const introNameEl = $('intro-name');
+const introRoleEl = $('intro-role');
+const stageEl = $('stage');
+const stageFrameEl = $('stage-frame');
+const stageSpreadEl = $('stage-spread');
+const heroLocationEl = $('hero-location');
+const stageLoaderEl = $('stage-loader');
+const photoEl = $('photo');
+const photoEl2 = $('photo-2');
+const errorEl = $('photo-error');
+const zonePrev = $('zone-prev');
+const zoneNext = $('zone-next');
+const galleryOverlay = $('gallery-overlay');
+const galleryGrid = $('gallery-grid');
+const infoOverlay = $('info-overlay');
+const infoPanel = $('info-panel');
+const bottomNav = $('bottom-nav');
+const mobileCaptionEl = $('mobile-caption');
+const galleryToggle = $('gallery-toggle');
+const infoToggle = $('info-toggle');
+const cursorEl = $('cursor');
+const cursorMotionEl = $('cursor-motion');
+const cursorScaleEl = $('cursor-scale');
+const cursorTextEl = $('cursor-text');
 
 const isTouchOnly = window.matchMedia('(hover: none), (pointer: coarse)').matches;
 
 let currentAlbumIndex = 0;
 let currentPhotoIndex = 0;
-let bootPhase = 'intro'; // 'intro' -> 'hero' -> 'morphing' -> 'ready' (также 'album-out')
+let bootPhase = 'intro';
 let introMinElapsed = false;
 let introExitScheduled = false;
 let isGalleryOpen = false;
@@ -85,7 +83,6 @@ let currentVisualReadyPromise = Promise.resolve(true);
 let loaderDelayTimer = null;
 let fullLoadDelayTimer = null;
 
-/* Простой трекер загруженных изображений и фоновой предзагрузки (дисковый кэш держит sw.js) */
 const loadedUrls = new Set();
 const inflightLoads = new Map();
 const thumbQueue = [];
@@ -97,7 +94,6 @@ let activeBgFulls = 0;
 let activeHighCount = 0;
 let allThumbsQueued = false;
 
-/* Кэш геометрии: ноль DOM-чтений внутри mousemove */
 let cachedNavRect = null;
 let cachedInfoRect = null;
 let cachedCursorHalfW = 55;
@@ -122,7 +118,7 @@ let wheelReleaseTimer = null;
 let touchStartX = 0;
 let touchStartY = 0;
 
-document.getElementById('year').textContent = new Date().getFullYear();
+$('year').textContent = new Date().getFullYear();
 
 if ('serviceWorker' in navigator && !IS_FILE_PROTOCOL) {
   window.addEventListener('load', () => {
@@ -130,24 +126,10 @@ if ('serviceWorker' in navigator && !IS_FILE_PROTOCOL) {
   });
 }
 
-function formatNum(n) {
-  return String(n);
-}
-
-function clampScale(value) {
-  const num = Number(value);
-  return Number.isFinite(num) ? Math.min(100, Math.max(35, Math.round(num))) : 100;
-}
-
-function clampGap(value) {
-  const num = Number(value);
-  return Number.isFinite(num) ? Math.min(80, Math.max(0, Math.round(num))) : 24;
-}
-
-function positiveInt(value) {
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
-}
+function formatNum(n) { return String(n); }
+function clampScale(v) { const n = Number(v); return Number.isFinite(n) ? Math.min(100, Math.max(35, Math.round(n))) : 100; }
+function clampGap(v) { const n = Number(v); return Number.isFinite(n) ? Math.min(80, Math.max(0, Math.round(n))) : 24; }
+function positiveInt(v) { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0; }
 
 const CYRILLIC_MAP = {
   а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z',
@@ -157,69 +139,52 @@ const CYRILLIC_MAP = {
 };
 
 function slugify(text, fallback = 'album') {
-  const raw = String(text || '')
-    .trim()
-    .toLowerCase()
-    .split('')
-    .map((ch) => (ch in CYRILLIC_MAP ? CYRILLIC_MAP[ch] : ch))
-    .join('')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  const raw = String(text || '').trim().toLowerCase().split('')
+    .map((ch) => (ch in CYRILLIC_MAP ? CYRILLIC_MAP[ch] : ch)).join('')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   return raw || fallback;
 }
 
 function normalizePortfolioData(raw) {
   let rawAlbums = [];
-  if (Array.isArray(raw)) {
-    rawAlbums = [{ id: 'default', title: '', photos: raw }];
-  } else if (raw && Array.isArray(raw.albums)) {
-    rawAlbums = raw.albums;
-  }
+  if (Array.isArray(raw)) rawAlbums = [{ id: 'default', title: '', location: '', photos: raw }];
+  else if (raw && Array.isArray(raw.albums)) rawAlbums = raw.albums;
 
   const usedSlugs = new Set();
+  return rawAlbums.map((alb, idx) => {
+    const photos = (Array.isArray(alb.photos) ? alb.photos : [])
+      .filter((p) => p && typeof p.src === 'string' && p.src.trim())
+      .map((p) => {
+        const src = p.src.trim();
+        const thumb = typeof p.thumb === 'string' && p.thumb.trim() ? p.thumb.trim() : '';
+        const src2 = typeof p.src2 === 'string' && p.src2.trim() ? p.src2.trim() : '';
+        const thumb2 = typeof p.thumb2 === 'string' && p.thumb2.trim() ? p.thumb2.trim() : '';
+        const isDiptych = (p.type === 'diptych' || Boolean(src2)) && Boolean(src2);
+        return {
+          type: isDiptych ? 'diptych' : 'single',
+          src, thumb, w: positiveInt(p.w), h: positiveInt(p.h),
+          src2: isDiptych ? src2 : '',
+          thumb2: isDiptych ? thumb2 : '',
+          w2: isDiptych ? positiveInt(p.w2) : 0,
+          h2: isDiptych ? positiveInt(p.h2) : 0,
+          scale: clampScale(p.scale),
+          gap: clampGap(p.gap)
+        };
+      });
 
-  return rawAlbums
-    .map((alb, idx) => {
-      const photos = (Array.isArray(alb.photos) ? alb.photos : [])
-        .filter((p) => p && typeof p.src === 'string' && p.src.trim())
-        .map((p) => {
-          const src = p.src.trim();
-          const thumb = typeof p.thumb === 'string' && p.thumb.trim() ? p.thumb.trim() : '';
-          const src2 = typeof p.src2 === 'string' && p.src2.trim() ? p.src2.trim() : '';
-          const thumb2 = typeof p.thumb2 === 'string' && p.thumb2.trim() ? p.thumb2.trim() : '';
-          const isDiptych = (p.type === 'diptych' || Boolean(src2)) && Boolean(src2);
-          return {
-            type: isDiptych ? 'diptych' : 'single',
-            src,
-            thumb,
-            w: positiveInt(p.w),
-            h: positiveInt(p.h),
-            src2: isDiptych ? src2 : '',
-            thumb2: isDiptych ? thumb2 : '',
-            w2: isDiptych ? positiveInt(p.w2) : 0,
-            h2: isDiptych ? positiveInt(p.h2) : 0,
-            scale: clampScale(p.scale),
-            gap: clampGap(p.gap)
-          };
-        });
+    const title = typeof alb.title === 'string' ? alb.title.trim() : '';
+    const location = typeof alb.location === 'string' ? alb.location.trim() : '';
+    const baseSlug = slugify(alb.slug || title, `album-${idx + 1}`);
+    let slug = baseSlug;
+    let suffix = 2;
+    while (usedSlugs.has(slug)) slug = `${baseSlug}-${suffix++}`;
+    usedSlugs.add(slug);
 
-     const title = typeof alb.title === 'string' ? alb.title.trim() : '';
-      const location = typeof alb.location === 'string' ? alb.location.trim() : '';
-      const baseSlug = slugify(alb.slug || title, `album-${idx + 1}`);
-      let slug = baseSlug;
-      let suffix = 2;
-      while (usedSlugs.has(slug)) slug = `${baseSlug}-${suffix++}`;
-      usedSlugs.add(slug);
-
-      return {
-        id: typeof alb.id === 'string' && alb.id ? alb.id : `album-${idx + 1}`,
-        slug,
-        title,
-        location,
-        photos
-      };
-    })
-    .filter((alb) => alb.photos.length > 0);
+    return {
+      id: typeof alb.id === 'string' && alb.id ? alb.id : `album-${idx + 1}`,
+      slug, title, location, photos
+    };
+  }).filter((alb) => alb.photos.length > 0);
 }
 
 function createCubicBezier(x1, y1, x2, y2) {
@@ -227,12 +192,10 @@ function createCubicBezier(x1, y1, x2, y2) {
   return (x) => {
     if (x <= 0) return 0;
     if (x >= 1) return 1;
-    let lo = 0;
-    let hi = 1;
+    let lo = 0, hi = 1;
     for (let i = 0; i < 16; i++) {
       const mid = (lo + hi) * 0.5;
-      if (sample(x1, x2, mid) < x) lo = mid;
-      else hi = mid;
+      if (sample(x1, x2, mid) < x) lo = mid; else hi = mid;
     }
     return sample(y1, y2, (lo + hi) * 0.5);
   };
@@ -249,38 +212,29 @@ function getStageCenter() {
 
 function parsePositionFromHash(hashStr) {
   let clean = '';
-  try {
-    clean = decodeURIComponent(String(hashStr || '').replace(/^#\/?/, '').trim());
-  } catch (_) {
-    clean = String(hashStr || '').replace(/^#\/?/, '').trim();
-  }
+  try { clean = decodeURIComponent(String(hashStr || '').replace(/^#\/?/, '').trim()); }
+  catch (_) { clean = String(hashStr || '').replace(/^#\/?/, '').trim(); }
   if (!clean || !ALBUMS.length) return { albumIndex: 0, photoIndex: 0 };
 
   const slugParts = clean.split('/');
   const bySlug = ALBUMS.findIndex((a) => a.slug === slugParts[0].toLowerCase());
   if (bySlug !== -1) {
     const p = slugParts[1] ? parseInt(slugParts[1], 10) - 1 : 0;
-    const safeP = Number.isInteger(p) && p >= 0 && p < ALBUMS[bySlug].photos.length ? p : 0;
-    return { albumIndex: bySlug, photoIndex: safeP };
+    return { albumIndex: bySlug, photoIndex: Number.isInteger(p) && p >= 0 && p < ALBUMS[bySlug].photos.length ? p : 0 };
   }
 
   const pairMatch = clean.match(/^(\d+)-(\d+)$/);
   if (pairMatch) {
     const a = parseInt(pairMatch[1], 10) - 1;
     const p = parseInt(pairMatch[2], 10) - 1;
-    if (a >= 0 && a < ALBUMS.length && p >= 0 && p < ALBUMS[a].photos.length) {
-      return { albumIndex: a, photoIndex: p };
-    }
+    if (a >= 0 && a < ALBUMS.length && p >= 0 && p < ALBUMS[a].photos.length) return { albumIndex: a, photoIndex: p };
   }
 
   const singleMatch = clean.match(/^(\d+)$/);
   if (singleMatch) {
     const p = parseInt(singleMatch[1], 10) - 1;
-    if (p >= 0 && p < ALBUMS[0].photos.length) {
-      return { albumIndex: 0, photoIndex: p };
-    }
+    if (p >= 0 && p < ALBUMS[0].photos.length) return { albumIndex: 0, photoIndex: p };
   }
-
   return { albumIndex: 0, photoIndex: 0 };
 }
 
@@ -289,12 +243,8 @@ function syncHash() {
   const album = ALBUMS[currentAlbumIndex];
   if (!album) return;
   try {
-    const hash = currentPhotoIndex === 0
-      ? `#${album.slug}`
-      : `#${album.slug}/${formatNum(currentPhotoIndex + 1)}`;
-    if (window.location.hash !== hash) {
-      history.replaceState(null, '', hash);
-    }
+    const hash = currentPhotoIndex === 0 ? `#${album.slug}` : `#${album.slug}/${formatNum(currentPhotoIndex + 1)}`;
+    if (window.location.hash !== hash) history.replaceState(null, '', hash);
   } catch (_) {}
 }
 
@@ -312,11 +262,7 @@ function escapeHtml(str) {
 function updateMobileCaption() {
   if (!mobileCaptionEl) return;
   const label = getSlideLabel(currentAlbumIndex, currentPhotoIndex);
-  if (!label) {
-    mobileCaptionEl.textContent = '';
-    return;
-  }
-
+  if (!label) { mobileCaptionEl.textContent = ''; return; }
   const totalSlides = ALBUMS.reduce((sum, a) => sum + a.photos.length, 0);
   if (!hasNavigatedMobile && totalSlides > 1) {
     mobileCaptionEl.innerHTML = `${escapeHtml(label)} <span class="mobile-caption-hint">· Swipe</span>`;
@@ -325,7 +271,7 @@ function updateMobileCaption() {
   }
 }
 
-/* ===== Загрузка изображений и фоновые очереди ===== */
+/* Загрузка изображений и фоновые очереди */
 function getSlideFullSources(slide) {
   if (!slide) return [];
   return slide.type === 'diptych' && slide.src2 ? [slide.src, slide.src2] : [slide.src];
@@ -333,9 +279,7 @@ function getSlideFullSources(slide) {
 
 function getSlideThumbSources(slide) {
   if (!slide) return [];
-  if (slide.type === 'diptych' && slide.src2) {
-    return slide.thumb && slide.thumb2 ? [slide.thumb, slide.thumb2] : [];
-  }
+  if (slide.type === 'diptych' && slide.src2) return slide.thumb && slide.thumb2 ? [slide.thumb, slide.thumb2] : [];
   return slide.thumb ? [slide.thumb] : [];
 }
 
@@ -345,13 +289,10 @@ function loadImage(src, highPriority = false) {
   if (inflightLoads.has(src)) return inflightLoads.get(src);
 
   if (highPriority) activeHighCount++;
-
   const promise = new Promise((resolve) => {
     const img = new Image();
     img.decoding = 'async';
-    try {
-      img.fetchPriority = highPriority ? 'high' : 'low';
-    } catch (_) {}
+    try { img.fetchPriority = highPriority ? 'high' : 'low'; } catch (_) {}
 
     let settled = false;
     const finish = (ok) => {
@@ -368,15 +309,10 @@ function loadImage(src, highPriority = false) {
     };
 
     const timer = setTimeout(() => finish(false), IMAGE_TIMEOUT_MS);
-
     img.onload = () => {
-      if (typeof img.decode === 'function') {
-        img.decode().then(() => finish(true)).catch(() => finish(true));
-      } else {
-        finish(true);
-      }
+      if (typeof img.decode === 'function') img.decode().then(() => finish(true)).catch(() => finish(true));
+      else finish(true);
     };
-
     img.onerror = () => finish(false);
     img.src = src;
   });
@@ -404,7 +340,6 @@ function drainQueues() {
     const src = thumbQueue.shift();
     thumbQueuedSet.delete(src);
     if (loadedUrls.has(src) || inflightLoads.has(src)) continue;
-
     activeBgThumbs++;
     loadImage(src, false).finally(() => {
       activeBgThumbs = Math.max(0, activeBgThumbs - 1);
@@ -418,7 +353,6 @@ function drainQueues() {
     const src = fullQueue.shift();
     fullQueuedSet.delete(src);
     if (loadedUrls.has(src) || inflightLoads.has(src)) continue;
-
     activeBgFulls++;
     loadImage(src, false).finally(() => {
       activeBgFulls = Math.max(0, activeBgFulls - 1);
@@ -430,22 +364,17 @@ function drainQueues() {
 function queueAllThumbsOnce() {
   if (allThumbsQueued || !ALBUMS.length) return;
   allThumbsQueued = true;
-
   for (let i = 0; i < ALBUMS.length; i++) {
     const album = ALBUMS[(currentAlbumIndex + i) % ALBUMS.length];
-    album.photos.forEach((slide) => {
-      getSlideThumbSources(slide).forEach(enqueueThumb);
-    });
+    album.photos.forEach((slide) => getSlideThumbSources(slide).forEach(enqueueThumb));
   }
 }
 
 function schedulePreloads() {
   const album = ALBUMS[currentAlbumIndex];
   if (!album) return;
-
   queueAllThumbsOnce();
 
-  // Предзагружаем только ближайший следующий и предыдущий кадр
   if (currentPhotoIndex + 1 < album.photos.length) {
     getSlideFullSources(album.photos[currentPhotoIndex + 1]).forEach(enqueueFull);
   } else if (currentAlbumIndex + 1 < ALBUMS.length) {
@@ -463,7 +392,6 @@ function schedulePreloads() {
     const lastAlb = ALBUMS[ALBUMS.length - 1];
     getSlideFullSources(lastAlb.photos[lastAlb.photos.length - 1]).forEach(enqueueFull);
   }
-
   drainQueues();
 }
 
@@ -482,13 +410,12 @@ function scheduleStageLoader(token) {
   }, LOADER_DELAY_MS);
 }
 
-/* ===== Кэшированная геометрия и курсор ===== */
+/* Кэшированная геометрия и курсор */
 function refreshLayoutCache() {
   if (isTouchOnly) return;
   cachedNavRect = bottomNav ? bottomNav.getBoundingClientRect() : null;
   cachedInfoRect = isInfoOpen && infoOverlay && !infoOverlay.hidden && infoPanel
-    ? infoPanel.getBoundingClientRect()
-    : null;
+    ? infoPanel.getBoundingClientRect() : null;
 
   const text = cursorTextEl.textContent || '';
   if (text && (text !== lastMeasuredCursorText || !cachedCursorHalfW)) {
@@ -513,17 +440,13 @@ function setCursorScale(scale) {
 }
 
 function stopCatchup() {
-  if (catchupRaf) {
-    cancelAnimationFrame(catchupRaf);
-    catchupRaf = 0;
-  }
+  if (catchupRaf) { cancelAnimationFrame(catchupRaf); catchupRaf = 0; }
   catchupActive = false;
 }
 
 function startCatchup(duration = 280) {
   stopCatchup();
-  const fromX = cursorX;
-  const fromY = cursorY;
+  const fromX = cursorX, fromY = cursorY;
   const startTime = performance.now();
   catchupActive = true;
 
@@ -533,22 +456,18 @@ function startCatchup(duration = 280) {
       catchupRaf = 0;
       return;
     }
-
     const raw = Math.min(1, (now - startTime) / duration);
     const t = easeCatchup(raw);
     setCursorPosition(fromX + (pointerX - fromX) * t, fromY + (pointerY - fromY) * t);
     syncCursorSuppression();
-
-    if (raw < 1) {
-      catchupRaf = requestAnimationFrame(stepCatchup);
-    } else {
+    if (raw < 1) catchupRaf = requestAnimationFrame(stepCatchup);
+    else {
       catchupActive = false;
       catchupRaf = 0;
       setCursorPosition(pointerX, pointerY);
       syncCursorSuppression();
     }
   }
-
   catchupRaf = requestAnimationFrame(stepCatchup);
 }
 
@@ -560,9 +479,7 @@ function triggerNavAnim(btn, direction) {
 }
 
 [galleryToggle, infoToggle].forEach((btn) => {
-  btn.addEventListener('animationend', () => {
-    btn.classList.remove('is-pop-open', 'is-pop-close');
-  });
+  btn.addEventListener('animationend', () => btn.classList.remove('is-pop-open', 'is-pop-close'));
 });
 
 function updateNavButtons() {
@@ -578,51 +495,34 @@ function syncCursorSuppression() {
 
   const halfW = cachedCursorHalfW || 55;
   const halfH = cachedCursorHalfH || 10;
-
   let hitsNav = false;
   if (cachedNavRect) {
-    hitsNav =
-      cursorX + halfW >= cachedNavRect.left - 28 &&
-      cursorX - halfW <= cachedNavRect.right + 28 &&
-      cursorY + halfH >= cachedNavRect.top - 22 &&
-      cursorY - halfH <= cachedNavRect.bottom + 22;
+    hitsNav = cursorX + halfW >= cachedNavRect.left - 28 && cursorX - halfW <= cachedNavRect.right + 28 &&
+              cursorY + halfH >= cachedNavRect.top - 22 && cursorY - halfH <= cachedNavRect.bottom + 22;
   }
-
   let hitsInfo = false;
   if (isInfoOpen && cachedInfoRect) {
-    hitsInfo =
-      cursorX + halfW >= cachedInfoRect.left - 14 &&
-      cursorX - halfW <= cachedInfoRect.right + 14 &&
-      cursorY + halfH >= cachedInfoRect.top - 14 &&
-      cursorY - halfH <= cachedInfoRect.bottom + 14;
+    hitsInfo = cursorX + halfW >= cachedInfoRect.left - 14 && cursorX - halfW <= cachedInfoRect.right + 14 &&
+               cursorY + halfH >= cachedInfoRect.top - 14 && cursorY - halfH <= cachedInfoRect.bottom + 14;
   }
-
   cursorMotionEl.classList.toggle('is-suppressed', hitsNav || hitsInfo);
 }
 
 function updateCursorLabel() {
   let nextText = '';
-  if (bootPhase !== 'ready') {
-    nextText = getSlideLabel(currentAlbumIndex, currentPhotoIndex);
-  } else if (cursorOverrideText !== null) {
-    nextText = cursorOverrideText;
-  } else if (isGalleryOpen || isInfoOpen) {
-    nextText = 'Close';
-  } else {
-    nextText = getSlideLabel(currentAlbumIndex, currentPhotoIndex);
-  }
+  if (bootPhase !== 'ready') nextText = getSlideLabel(currentAlbumIndex, currentPhotoIndex);
+  else if (cursorOverrideText !== null) nextText = cursorOverrideText;
+  else if (isGalleryOpen || isInfoOpen) nextText = 'Close';
+  else nextText = getSlideLabel(currentAlbumIndex, currentPhotoIndex);
 
   if (cursorTextEl.textContent !== nextText) {
     cursorTextEl.textContent = nextText;
     if (bootPhase === 'ready') refreshLayoutCache();
   }
-
-  if (bootPhase === 'ready') {
-    syncCursorSuppression();
-  }
+  if (bootPhase === 'ready') syncCursorSuppression();
 }
 
-/* ===== Отрисовка слайда: мгновенный LQIP + дебаунс полного JPEG ===== */
+/* Отрисовка слайда: LQIP + дебаунс + до 2 повторов при обрыве сети */
 function applySpreadImages(album, item, urls, isLqip) {
   const scale = clampScale(item.scale);
   const isDiptych = item.type === 'diptych' && Boolean(item.src2) && urls.length >= 2;
@@ -681,7 +581,6 @@ function render(options = {}) {
   const fullSources = getSlideFullSources(item);
   const thumbSources = getSlideThumbSources(item);
 
-  // 1. Полный JPEG уже загружен -> мгновенный показ без размытия
   if (fullSources.every((s) => loadedUrls.has(s))) {
     applySpreadImages(album, item, fullSources, false);
     stageSpreadEl.classList.remove('is-loading');
@@ -694,9 +593,7 @@ function render(options = {}) {
   stageSpreadEl.hidden = false;
 
   let resolveVisual;
-  const visualReadyPromise = new Promise((resolve) => {
-    resolveVisual = resolve;
-  });
+  const visualReadyPromise = new Promise((resolve) => { resolveVisual = resolve; });
   let visualResolved = false;
   const markVisualReady = (ok) => {
     if (visualResolved) return;
@@ -707,15 +604,12 @@ function render(options = {}) {
   let fullFinished = false;
   const hasThumbs = thumbSources.length === fullSources.length;
 
-  // 2. LQIP: если превью уже готово — показываем композицию за 0мс
   if (hasThumbs && thumbSources.every((s) => loadedUrls.has(s))) {
     applySpreadImages(album, item, thumbSources, true);
     stageSpreadEl.classList.remove('is-loading');
     markVisualReady(true);
   } else {
-    if (!options.suppressLoadingClass) {
-      stageSpreadEl.classList.add('is-loading');
-    }
+    if (!options.suppressLoadingClass) stageSpreadEl.classList.add('is-loading');
     scheduleStageLoader(token);
 
     if (hasThumbs) {
@@ -725,9 +619,7 @@ function render(options = {}) {
           hideStageLoader();
           applySpreadImages(album, item, thumbSources, true);
           requestAnimationFrame(() => {
-            if (token === renderToken && !fullFinished) {
-              stageSpreadEl.classList.remove('is-loading');
-            }
+            if (token === renderToken && !fullFinished) stageSpreadEl.classList.remove('is-loading');
           });
           markVisualReady(true);
         }
@@ -735,16 +627,12 @@ function render(options = {}) {
     }
   }
 
-// 3. Основной 2560px JPEG (дебаунс 140мс + до 2 повторов при обрыве сети)
   const startFullLoad = (attempt = 0) => {
     fullLoadDelayTimer = null;
     if (token !== renderToken) return;
 
     Promise.all(fullSources.map((s) => loadImage(s, true))).then((results) => {
-      if (token !== renderToken) {
-        markVisualReady(false);
-        return;
-      }
+      if (token !== renderToken) { markVisualReady(false); return; }
 
       const failed = results.find((r) => !r.ok);
       if (failed) {
@@ -752,7 +640,6 @@ function render(options = {}) {
           fullLoadDelayTimer = setTimeout(() => startFullLoad(attempt + 1), 2000);
           return;
         }
-
         fullFinished = true;
         hideStageLoader();
         if (!visualResolved) {
@@ -773,23 +660,37 @@ function render(options = {}) {
       hideStageLoader();
       applySpreadImages(album, item, fullSources, false);
       requestAnimationFrame(() => {
-        if (token === renderToken) {
-          stageSpreadEl.classList.remove('is-loading');
-        }
+        if (token === renderToken) stageSpreadEl.classList.remove('is-loading');
       });
       markVisualReady(true);
       schedulePreloads();
     });
   };
 
-  if (options.immediate) {
-    startFullLoad(0);
-  } else {
-    fullLoadDelayTimer = setTimeout(() => startFullLoad(0), FULL_LOAD_DEBOUNCE_MS);
-  }
+  if (options.immediate) startFullLoad(0);
+  else fullLoadDelayTimer = setTimeout(() => startFullLoad(0), FULL_LOAD_DEBOUNCE_MS);
 
   currentVisualReadyPromise = visualReadyPromise;
   return visualReadyPromise;
+}
+
+/* Локация под заголовком альбома в фазе hero */
+function showHeroLocation() {
+  if (!heroLocationEl) return;
+  const album = ALBUMS[currentAlbumIndex];
+  const loc = album && album.location ? album.location : '';
+  if (!loc) {
+    heroLocationEl.classList.remove('is-visible');
+    heroLocationEl.textContent = '';
+    return;
+  }
+  heroLocationEl.textContent = loc;
+  void heroLocationEl.offsetWidth;
+  heroLocationEl.classList.add('is-visible');
+}
+
+function hideHeroLocation() {
+  if (heroLocationEl) heroLocationEl.classList.remove('is-visible');
 }
 
 /* Переход к другому альбому */
@@ -804,6 +705,7 @@ function transitionToAlbum(targetAlbumIndex, targetPhotoIndex) {
   clearTimeout(fullLoadDelayTimer);
   fullLoadDelayTimer = null;
   hideStageLoader();
+  hideHeroLocation();
 
   const targetSlide = ALBUMS[targetAlbumIndex] && ALBUMS[targetAlbumIndex].photos[targetPhotoIndex];
   if (targetSlide) {
@@ -831,41 +733,19 @@ function transitionToAlbum(targetAlbumIndex, targetPhotoIndex) {
     requestAnimationFrame(() => {
       bootPhase = 'hero';
       cursorMotionEl.classList.remove('is-away', 'is-suppressed');
-      setTimeout(() => {
-        startHeroMorph(ALBUM_MORPH_DURATION_MS);
-      }, ALBUM_HERO_HOLD_MS);
+      showHeroLocation();
+      setTimeout(() => startHeroMorph(ALBUM_MORPH_DURATION_MS), ALBUM_HERO_HOLD_MS);
     });
   }, 340);
 }
 
-function showHeroLocation() {
-  if (!heroLocationEl) return;
-  const album = ALBUMS[currentAlbumIndex];
-  const loc = album && album.location ? album.location : '';
-  if (!loc) {
-    heroLocationEl.classList.remove('is-visible');
-    heroLocationEl.textContent = '';
-    return;
-  }
-  heroLocationEl.textContent = loc;
-  void heroLocationEl.offsetWidth;
-  heroLocationEl.classList.add('is-visible');
-}
-
-function hideHeroLocation() {
-  if (!heroLocationEl) return;
-  heroLocationEl.classList.remove('is-visible');
-}
-
 function step(delta) {
   if (bootPhase !== 'ready' || isGalleryOpen || isInfoOpen || isTransitioning || !ALBUMS.length) return;
-
   const album = ALBUMS[currentAlbumIndex];
   if (!album) return;
 
   hasNavigatedMobile = true;
   const nextPhoto = currentPhotoIndex + delta;
-
   if (nextPhoto >= 0 && nextPhoto < album.photos.length) {
     currentPhotoIndex = nextPhoto;
     render({ immediate: false });
@@ -874,28 +754,24 @@ function step(delta) {
 
   const nextAlbum = currentAlbumIndex + (delta > 0 ? 1 : -1);
   if (nextAlbum >= 0 && nextAlbum < ALBUMS.length) {
-    const targetPhoto = delta > 0 ? 0 : ALBUMS[nextAlbum].photos.length - 1;
-    transitionToAlbum(nextAlbum, targetPhoto);
+    transitionToAlbum(nextAlbum, delta > 0 ? 0 : ALBUMS[nextAlbum].photos.length - 1);
     return;
   }
 
   if (LOOP_ALBUMS) {
     if (ALBUMS.length > 1) {
       const wrappedAlbum = delta > 0 ? 0 : ALBUMS.length - 1;
-      const wrappedPhoto = delta > 0 ? 0 : ALBUMS[wrappedAlbum].photos.length - 1;
-      transitionToAlbum(wrappedAlbum, wrappedPhoto);
+      transitionToAlbum(wrappedAlbum, delta > 0 ? 0 : ALBUMS[wrappedAlbum].photos.length - 1);
     } else if (album.photos.length > 1) {
-      const wrappedPhoto = delta > 0 ? 0 : album.photos.length - 1;
-      transitionToAlbum(0, wrappedPhoto);
+      transitionToAlbum(0, delta > 0 ? 0 : album.photos.length - 1);
     }
   }
 }
 
-/* Ленивая сборка каталога с точными пропорциями и фиксацией загруженных превью */
+/* Ленивая сборка каталога с пропорциями и фолбэком */
 function buildGallery() {
   if (isGalleryBuilt || !ALBUMS.length) return;
   isGalleryBuilt = true;
-
   galleryGrid.innerHTML = '';
   const fragment = document.createDocumentFragment();
 
@@ -908,7 +784,6 @@ function buildGallery() {
             { src: photo.thumb2 || photo.src2, fallback: photo.src2, w: photo.w2, h: photo.h2, side: 'right' }
           ]
         : [{ src: photo.thumb || photo.src, fallback: photo.src, w: photo.w, h: photo.h, side: '' }];
-
       const spreadKey = isDiptych ? `${albumIndex}-${photoIndex}` : '';
 
       parts.forEach((part) => {
@@ -920,22 +795,15 @@ function buildGallery() {
 
         const frame = document.createElement('span');
         frame.className = 'gallery-thumb-frame';
-        if (part.w > 0 && part.h > 0) {
-          frame.style.aspectRatio = `${part.w} / ${part.h}`;
-        }
+        if (part.w > 0 && part.h > 0) frame.style.aspectRatio = `${part.w} / ${part.h}`;
 
         const img = document.createElement('img');
         img.src = part.src;
-        img.alt = album.title
-          ? `${album.title}${part.side ? ` (${part.side})` : ''}`
-          : `Photograph ${photoIndex + 1}`;
+        img.alt = album.title ? `${album.title}${part.side ? ` (${part.side})` : ''}` : `Photograph ${photoIndex + 1}`;
         img.decoding = 'async';
 
-        if (img.complete && img.naturalWidth > 0) {
-          loadedUrls.add(part.src);
-        } else {
-          img.addEventListener('load', () => loadedUrls.add(part.src), { once: true });
-        }
+        if (img.complete && img.naturalWidth > 0) loadedUrls.add(part.src);
+        else img.addEventListener('load', () => loadedUrls.add(part.src), { once: true });
 
         img.addEventListener('error', () => {
           if (part.fallback && img.dataset.fallbackApplied !== '1' && part.src !== part.fallback) {
@@ -950,21 +818,13 @@ function buildGallery() {
         btn.addEventListener('mouseenter', () => {
           cursorOverrideText = getSlideLabel(albumIndex, photoIndex);
           updateCursorLabel();
-          if (spreadKey) {
-            galleryGrid.querySelectorAll(`[data-spread="${spreadKey}"]`).forEach((el) => {
-              el.classList.add('is-pair-hover');
-            });
-          }
+          if (spreadKey) galleryGrid.querySelectorAll(`[data-spread="${spreadKey}"]`).forEach((el) => el.classList.add('is-pair-hover'));
         });
 
         btn.addEventListener('mouseleave', () => {
           cursorOverrideText = null;
           updateCursorLabel();
-          if (spreadKey) {
-            galleryGrid.querySelectorAll(`[data-spread="${spreadKey}"]`).forEach((el) => {
-              el.classList.remove('is-pair-hover');
-            });
-          }
+          if (spreadKey) galleryGrid.querySelectorAll(`[data-spread="${spreadKey}"]`).forEach((el) => el.classList.remove('is-pair-hover'));
         });
 
         btn.addEventListener('click', (e) => {
@@ -1013,10 +873,7 @@ function openGallery() {
   buildGallery();
 
   void galleryOverlay.offsetWidth;
-  requestAnimationFrame(() => {
-    galleryOverlay.classList.add('is-open');
-  });
-
+  requestAnimationFrame(() => galleryOverlay.classList.add('is-open'));
   updateCursorLabel();
 }
 
@@ -1029,13 +886,11 @@ function closeGallery(targetAlbumIndex, targetPhotoIndex) {
   cursorOverrideText = null;
   updateNavButtons();
   triggerNavAnim(galleryToggle, 'close');
-
   galleryOverlay.classList.remove('is-open');
 
   if (!isSelectingPhoto) {
     document.body.classList.remove('is-gallery-open');
     updateCursorLabel();
-
     setTimeout(() => {
       galleryOverlay.hidden = true;
       isTransitioning = false;
@@ -1055,7 +910,6 @@ function closeGallery(targetAlbumIndex, targetPhotoIndex) {
 
   setTimeout(() => {
     galleryOverlay.hidden = true;
-
     stageSpreadEl.classList.remove('is-flowing');
     stageSpreadEl.classList.add('is-flow-prep');
     document.body.classList.remove('is-gallery-open', 'is-stage-fading');
@@ -1066,7 +920,6 @@ function closeGallery(targetAlbumIndex, targetPhotoIndex) {
     const myToken = renderToken + 1;
     const readyTask = render({ immediate: true, suppressLoadingClass: true });
 
-    // Предохранитель 650мс: интерфейс не зависнет даже при потере пакетов
     Promise.race([
       readyTask,
       new Promise((resolve) => setTimeout(() => resolve('timeout'), 650))
@@ -1076,14 +929,12 @@ function closeGallery(targetAlbumIndex, targetPhotoIndex) {
         isTransitioning = false;
         return;
       }
-
       if (status === false) {
         stageSpreadEl.classList.remove('is-flow-prep');
         isTransitioning = false;
         updateCursorLabel();
         return;
       }
-
       if (status === 'timeout') {
         stageSpreadEl.classList.remove('is-flow-prep');
         stageSpreadEl.classList.add('is-loading');
@@ -1097,7 +948,6 @@ function closeGallery(targetAlbumIndex, targetPhotoIndex) {
         requestAnimationFrame(() => {
           stageSpreadEl.classList.remove('is-flow-prep');
           stageSpreadEl.classList.add('is-flowing');
-
           setTimeout(() => {
             stageSpreadEl.classList.remove('is-flowing');
             isTransitioning = false;
@@ -1147,7 +997,7 @@ function closeInfo() {
   }, 460);
 }
 
-/* Фаза 2: Заголовок альбома по центру */
+/* Фаза 2 и 3: заголовок альбома -> курсор */
 function enterHeroPhase() {
   if (bootPhase !== 'intro') return;
   bootPhase = 'hero';
@@ -1161,29 +1011,24 @@ function enterHeroPhase() {
   setCursorScale(1);
   cursorMotionEl.classList.remove('is-away', 'is-suppressed');
   cursorEl.classList.add('is-visible');
+  showHeroLocation();
 
-  setTimeout(() => {
-    startHeroMorph(MORPH_DURATION_MS);
-  }, HERO_HOLD_MS);
+  setTimeout(() => startHeroMorph(MORPH_DURATION_MS), HERO_HOLD_MS);
 }
 
-/* Фаза 3: Сжатие заголовка в курсор */
 function startHeroMorph(durationMs = MORPH_DURATION_MS) {
   if (bootPhase !== 'hero') return;
   bootPhase = 'morphing';
+  hideHeroLocation();
 
   let flyingToPointer = !isTouchOnly && hasPointer && isPointerInside;
-  let flightStartX = cursorX;
-  let flightStartY = cursorY;
-  let flightStartRaw = 0;
+  let flightStartX = cursorX, flightStartY = cursorY, flightStartRaw = 0;
 
   let photoRevealed = false;
   const revealPhoto = () => {
     if (photoRevealed) return;
     photoRevealed = true;
-    requestAnimationFrame(() => {
-      document.body.classList.remove('is-hero');
-    });
+    requestAnimationFrame(() => document.body.classList.remove('is-hero'));
   };
 
   setTimeout(() => {
@@ -1198,7 +1043,6 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
   function tick(now) {
     const raw = Math.min(1, (now - startTime) / durationMs);
     const tScale = easeMorph(raw);
-
     setCursorScale(1 + (NORMAL_CURSOR_SCALE - 1) * tScale);
 
     if (!flyingToPointer && !isTouchOnly && hasPointer && isPointerInside) {
@@ -1210,21 +1054,14 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
 
     if (flyingToPointer && isPointerInside) {
       const span = Math.max(0.25, 1 - flightStartRaw);
-      const flightRaw = Math.min(1, (raw - flightStartRaw) / span);
-      const tPos = easeMorph(flightRaw);
-      setCursorPosition(
-        flightStartX + (pointerX - flightStartX) * tPos,
-        flightStartY + (pointerY - flightStartY) * tPos
-      );
+      const tPos = easeMorph(Math.min(1, (raw - flightStartRaw) / span));
+      setCursorPosition(flightStartX + (pointerX - flightStartX) * tPos, flightStartY + (pointerY - flightStartY) * tPos);
     } else if (!flyingToPointer) {
       const center = getStageCenter();
       setCursorPosition(center.x, center.y);
     }
 
-    if (raw < 1) {
-      requestAnimationFrame(tick);
-      return;
-    }
+    if (raw < 1) { requestAnimationFrame(tick); return; }
 
     setCursorScale(NORMAL_CURSOR_SCALE);
     revealPhoto();
@@ -1234,53 +1071,37 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
     updateCursorLabel();
     updateMobileCaption();
 
-    if (stageSpreadEl.classList.contains('is-loading') && stageLoaderEl) {
-      stageLoaderEl.hidden = false;
-    }
+    if (stageSpreadEl.classList.contains('is-loading') && stageLoaderEl) stageLoaderEl.hidden = false;
 
     if (isTouchOnly) {
-      setTimeout(() => {
-        cursorMotionEl.classList.add('is-away');
-      }, 240);
+      setTimeout(() => cursorMotionEl.classList.add('is-away'), 240);
       return;
     }
 
     if (hasPointer && isPointerInside) {
-      const dist = Math.hypot(pointerX - cursorX, pointerY - cursorY);
-      if (dist > 2) startCatchup(240);
-      else {
-        setCursorPosition(pointerX, pointerY);
-        syncCursorSuppression();
-      }
+      if (Math.hypot(pointerX - cursorX, pointerY - cursorY) > 2) startCatchup(240);
+      else { setCursorPosition(pointerX, pointerY); syncCursorSuppression(); }
     } else if (hasLeftWindow) {
       cursorMotionEl.classList.add('is-away');
     } else {
       needsFirstCatchup = true;
     }
   }
-
   requestAnimationFrame(tick);
 }
 
-/* Фаза 1: Заставка (синхронизирована с загрузкой photos.json) */
+/* Фаза 1: Заставка */
 function triggerIntroExit() {
   if (introExitScheduled) return;
   introExitScheduled = true;
-
-  if (!introEl) {
-    enterHeroPhase();
-    return;
-  }
+  if (!introEl) { enterHeroPhase(); return; }
 
   introEl.classList.add('is-leaving');
   enterHeroPhase();
 
   introEl.addEventListener('transitionend', (e) => {
-    if (e.target === introEl && e.propertyName === 'transform') {
-      introEl.hidden = true;
-    }
+    if (e.target === introEl && e.propertyName === 'transform') introEl.hidden = true;
   });
-
   setTimeout(() => {
     introEl.hidden = true;
     if (bootPhase === 'intro') enterHeroPhase();
@@ -1288,32 +1109,19 @@ function triggerIntroExit() {
 }
 
 function runIntro() {
-  if (!introEl) {
-    enterHeroPhase();
-    return;
-  }
-
-  setTimeout(() => {
-    if (introNameEl) introNameEl.classList.add('is-in');
-  }, INTRO_NAME_DELAY);
-
-  setTimeout(() => {
-    if (introRoleEl) introRoleEl.classList.add('is-in');
-  }, INTRO_ROLE_DELAY);
+  if (!introEl) { enterHeroPhase(); return; }
+  setTimeout(() => { if (introNameEl) introNameEl.classList.add('is-in'); }, INTRO_NAME_DELAY);
+  setTimeout(() => { if (introRoleEl) introRoleEl.classList.add('is-in'); }, INTRO_ROLE_DELAY);
 
   const minExitAt = INTRO_ROLE_DELAY + INTRO_WORD_ANIM_MS + INTRO_HOLD_AFTER_TEXT;
-
   setTimeout(() => {
     introMinElapsed = true;
-    if (photosLoaded) {
-      triggerIntroExit();
-    } else {
-      setTimeout(triggerIntroExit, INTRO_MAX_JSON_WAIT_MS);
-    }
+    if (photosLoaded) triggerIntroExit();
+    else setTimeout(triggerIntroExit, INTRO_MAX_JSON_WAIT_MS);
   }, minExitAt);
 }
 
-/* Подстановка данных Information из photos.json */
+/* Подстановка Information из photos.json */
 function normalizeInfoUrl(raw) {
   const s = String(raw || '').trim();
   if (!s || /^javascript:/i.test(s)) return '';
@@ -1324,7 +1132,6 @@ function normalizeInfoUrl(raw) {
 
 function renderInfoPanel(info) {
   if (!infoPanel || !info || typeof info !== 'object') return;
-
   const frag = document.createDocumentFragment();
   const bio = typeof info.bio === 'string' ? info.bio.trim() : '';
   const contactLabel = typeof info.contactLabel === 'string' ? info.contactLabel.trim() : '';
@@ -1333,13 +1140,9 @@ function renderInfoPanel(info) {
   const inquiriesText = typeof info.inquiriesText === 'string' ? info.inquiriesText.trim() : '';
   const copyrightName = typeof info.copyrightName === 'string' ? info.copyrightName.trim() : '';
 
-  const parseLinks = (arr) =>
-    (Array.isArray(arr) ? arr : [])
-      .map((item) => ({
-        label: item && typeof item.label === 'string' ? item.label.trim() : '',
-        url: item ? normalizeInfoUrl(item.url) : ''
-      }))
-      .filter((item) => item.label && item.url);
+  const parseLinks = (arr) => (Array.isArray(arr) ? arr : [])
+    .map((it) => ({ label: it && typeof it.label === 'string' ? it.label.trim() : '', url: it ? normalizeInfoUrl(it.url) : '' }))
+    .filter((it) => it.label && it.url);
 
   const contacts = parseLinks(info.contacts);
   const profiles = parseLinks(info.profiles);
@@ -1355,7 +1158,6 @@ function renderInfoPanel(info) {
   if (contacts.length || profiles.length) {
     const grid = document.createElement('div');
     grid.className = 'info-grid';
-
     const appendColumn = (heading, items) => {
       if (!items.length) return;
       const block = document.createElement('div');
@@ -1371,16 +1173,12 @@ function renderInfoPanel(info) {
         const a = document.createElement('a');
         a.href = it.url;
         a.textContent = it.label;
-        if (/^https?:/i.test(it.url)) {
-          a.target = '_blank';
-          a.rel = 'noopener noreferrer';
-        }
+        if (/^https?:/i.test(it.url)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
         p.appendChild(a);
         block.appendChild(p);
       });
       grid.appendChild(block);
     };
-
     appendColumn(contactLabel, contacts);
     appendColumn(profilesLabel, profiles);
     frag.appendChild(grid);
@@ -1427,11 +1225,8 @@ async function loadPhotos() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       data = await res.json();
     }
-
     ALBUMS = normalizePortfolioData(data);
-    if (data && !Array.isArray(data) && data.info) {
-      renderInfoPanel(data.info);
-    }
+    if (data && !Array.isArray(data) && data.info) renderInfoPanel(data.info);
     loadErrorMsg = '';
   } catch (_) {
     if (IS_FILE_PROTOCOL) {
@@ -1452,13 +1247,12 @@ async function loadPhotos() {
   render({ immediate: true });
   queueAllThumbsOnce();
   drainQueues();
+  if (bootPhase === 'hero') showHeroLocation();
 
-  if (introMinElapsed && !introExitScheduled) {
-    triggerIntroExit();
-  }
+  if (introMinElapsed && !introExitScheduled) triggerIntroExit();
 }
 
-/* ===== События навигации и ввода ===== */
+/* События навигации и ввода */
 window.addEventListener('hashchange', () => {
   if (!ALBUMS.length) return;
   const pos = parsePositionFromHash(window.location.hash);
@@ -1474,16 +1268,14 @@ window.addEventListener('hashchange', () => {
     currentAlbumIndex = pos.albumIndex;
     currentPhotoIndex = pos.photoIndex;
     render({ immediate: true });
+    if (bootPhase === 'hero') showHeroLocation();
   }
 });
 
 function handlePointerLeave() {
   isPointerInside = false;
   stopCatchup();
-  if (pointerRaf) {
-    cancelAnimationFrame(pointerRaf);
-    pointerRaf = 0;
-  }
+  if (pointerRaf) { cancelAnimationFrame(pointerRaf); pointerRaf = 0; }
   clearTimeout(returnTimer);
   returnTimer = null;
 
@@ -1505,17 +1297,14 @@ function flushPointerFrame() {
 
 document.addEventListener('mousemove', (e) => {
   if (isTouchOnly) return;
-
   pointerX = e.clientX;
   pointerY = e.clientY;
   hasPointer = true;
 
   if (!isPointerInside) {
     isPointerInside = true;
-
     if (bootPhase === 'ready') {
       cursorEl.classList.add('is-visible');
-
       if (hasLeftWindow) {
         setCursorPosition(pointerX, pointerY);
         cursorMotionEl.classList.add('is-away');
@@ -1530,25 +1319,19 @@ document.addEventListener('mousemove', (e) => {
         }, CURSOR_RETURN_DELAY);
         return;
       }
-
       if (needsFirstCatchup) {
         needsFirstCatchup = false;
         cursorMotionEl.classList.remove('is-away');
         startCatchup(280);
         return;
       }
-
       cursorMotionEl.classList.remove('is-away');
     }
   }
 
   if (bootPhase === 'ready') {
-    if (needsFirstCatchup) {
-      needsFirstCatchup = false;
-      startCatchup(280);
-    } else if (!catchupActive && !pointerRaf) {
-      pointerRaf = requestAnimationFrame(flushPointerFrame);
-    }
+    if (needsFirstCatchup) { needsFirstCatchup = false; startCatchup(280); }
+    else if (!catchupActive && !pointerRaf) pointerRaf = requestAnimationFrame(flushPointerFrame);
   }
 }, { passive: true });
 
@@ -1565,58 +1348,31 @@ window.addEventListener('resize', () => {
   }
 }, { passive: true });
 
-galleryToggle.addEventListener('click', () => {
-  if (isGalleryOpen) closeGallery();
-  else openGallery();
-});
-
-infoToggle.addEventListener('click', () => {
-  if (isInfoOpen) closeInfo();
-  else openInfo();
-});
-
-galleryOverlay.addEventListener('click', (e) => {
-  if (!e.target.closest('.gallery-thumb')) closeGallery();
-});
-
-infoOverlay.addEventListener('click', (e) => {
-  if (e.target === infoOverlay) closeInfo();
-});
-
+galleryToggle.addEventListener('click', () => (isGalleryOpen ? closeGallery() : openGallery()));
+infoToggle.addEventListener('click', () => (isInfoOpen ? closeInfo() : openInfo()));
+galleryOverlay.addEventListener('click', (e) => { if (!e.target.closest('.gallery-thumb')) closeGallery(); });
+infoOverlay.addEventListener('click', (e) => { if (e.target === infoOverlay) closeInfo(); });
 zonePrev.addEventListener('click', () => step(-1));
 zoneNext.addEventListener('click', () => step(1));
 
 document.addEventListener('keydown', (e) => {
   if (bootPhase !== 'ready' || isTransitioning) return;
-
   if (e.key === 'Escape') {
     if (isGalleryOpen) closeGallery();
     else if (isInfoOpen) closeInfo();
     return;
   }
-
   if (isGalleryOpen || isInfoOpen) return;
-
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
-    e.preventDefault();
-    step(1);
-  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    step(-1);
-  }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); step(1); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
 });
 
 window.addEventListener('wheel', (e) => {
   if (bootPhase !== 'ready' || isGalleryOpen || isInfoOpen || isTransitioning) return;
-
   const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
   if (Math.abs(delta) < 15) return;
-
   clearTimeout(wheelReleaseTimer);
-  wheelReleaseTimer = setTimeout(() => {
-    wheelLocked = false;
-  }, 140);
-
+  wheelReleaseTimer = setTimeout(() => { wheelLocked = false; }, 140);
   if (wheelLocked) return;
   wheelLocked = true;
   step(delta > 0 ? 1 : -1);
@@ -1632,10 +1388,7 @@ stageEl.addEventListener('touchend', (e) => {
   const dx = e.changedTouches[0].clientX - touchStartX;
   const dy = e.changedTouches[0].clientY - touchStartY;
   const primary = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
-
-  if (Math.abs(primary) > 40) {
-    step(primary < 0 ? 1 : -1);
-  }
+  if (Math.abs(primary) > 40) step(primary < 0 ? 1 : -1);
 }, { passive: true });
 
 loadPhotos();
