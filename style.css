@@ -165,6 +165,7 @@ button {
 
 .stage-photo.is-lqip {
   filter: blur(6px);
+  transition: none;
 }
 
 /* Диптих: безопасное поведение в Chrome и iOS Safari без перекоса зазора на LQIP */
