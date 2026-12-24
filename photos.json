@@ -29,27 +29,37 @@
         {
           "src": "images/p-1797523731275-gcxp.jpg",
           "scale": 100,
-          "thumb": "images/thumbs/t-1798102366156-1-iexu2.jpg"
+          "thumb": "images/thumbs/t-1798134682196-1-pursh.webp",
+          "w": 1760,
+          "h": 2200
         },
         {
           "src": "images/p-1797523741001-7hl9.jpg",
           "scale": 100,
-          "thumb": "images/thumbs/t-1798102366188-2-mvhwx.jpg"
+          "thumb": "images/thumbs/t-1798134683331-2-vyrj5.webp",
+          "w": 1760,
+          "h": 2200
         },
         {
           "src": "images/p-1797705548211-oluc.jpg",
           "scale": 100,
-          "thumb": "images/thumbs/t-1798102366210-3-xvdt4.jpg"
+          "thumb": "images/thumbs/t-1798134684714-3-gbl8s.webp",
+          "w": 1760,
+          "h": 2200
         },
         {
           "src": "images/p-1797523747801-8aor.jpg",
           "scale": 100,
-          "thumb": "images/thumbs/t-1798102366231-4-7j8cv.jpg"
+          "thumb": "images/thumbs/t-1798134685919-4-i30wv.webp",
+          "w": 1759,
+          "h": 2200
         },
         {
           "src": "images/p-1797523757770-tshw.jpg",
           "scale": 100,
-          "thumb": "images/thumbs/t-1798102366250-5-sqxpc.jpg"
+          "thumb": "images/thumbs/t-1798134687072-5-lu6cd.webp",
+          "w": 1650,
+          "h": 2200
         },
         {
           "type": "diptych",
@@ -57,8 +67,12 @@
           "src2": "images/p-1798052183308-2-m9cmg.jpg",
           "scale": 90,
           "gap": 24,
-          "thumb": "images/thumbs/p-1798052183287-1-qshbf.jpg",
-          "thumb2": "images/thumbs/p-1798052183308-2-m9cmg.jpg"
+          "thumb": "images/thumbs/t-1798134687782-6-dbkuf.webp",
+          "thumb2": "images/thumbs/t-1798134688509-7-g9lpd.webp",
+          "w": 960,
+          "h": 1280,
+          "w2": 960,
+          "h2": 1280
         }
       ]
     },
@@ -70,22 +84,30 @@
         {
           "src": "images/p-1797880818420-o4jb.jpg",
           "scale": 100,
-          "thumb": "images/thumbs/t-1798102367143-6-n4rfy.jpg"
+          "thumb": "images/thumbs/t-1798134690538-8-n7s6w.webp",
+          "w": 1761,
+          "h": 2200
         },
         {
           "src": "images/p-1798052241140-3-q9ja7.jpg",
           "scale": 100,
-          "thumb": "images/thumbs/p-1798052241140-3-q9ja7.jpg"
+          "thumb": "images/thumbs/t-1798134695551-9-14qpk.webp",
+          "w": 3330,
+          "h": 4160
         },
         {
           "src": "images/p-1798113597406-8-haa51.jpg",
           "scale": 100,
-          "thumb": "images/thumbs/p-1798113597406-8-haa51.jpg"
+          "thumb": "images/thumbs/t-1798134697416-a-ez8b3.webp",
+          "w": 2049,
+          "h": 2560
         },
         {
           "src": "images/p-1798120700389-3-kn46l.jpg",
           "scale": 100,
-          "thumb": "images/thumbs/p-1798120700389-3-kn46l.jpg"
+          "thumb": "images/thumbs/t-1798134699884-b-d2vtp.webp",
+          "w": 2049,
+          "h": 2560
         }
       ]
     }
