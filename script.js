@@ -395,7 +395,7 @@ function enqueueFull(src) {
 }
 
 function drainQueues() {
-  if (activeHighCount > 0 || isGalleryOpen) return;
+  if (isGalleryOpen) return;
 
   while (activeBgThumbs < BG_THUMB_CONCURRENCY && thumbQueue.length > 0) {
     const src = thumbQueue.shift();
@@ -409,7 +409,7 @@ function drainQueues() {
     });
   }
 
-  if (thumbQueue.length > 0 || activeBgThumbs > 0) return;
+  if (activeHighCount > 0 || thumbQueue.length > 0 || activeBgThumbs > 0) return;
 
   while (activeBgFulls < BG_FULL_CONCURRENCY && fullQueue.length > 0) {
     const src = fullQueue.shift();
