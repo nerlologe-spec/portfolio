@@ -59,11 +59,11 @@ button {
   padding: 40px 24px;
   transform: translateY(0);
   transition: transform 0.42s cubic-bezier(0.86, 0, 0.07, 1);
-  will-change: transform;
   user-select: none;
 }
 
 .intro.is-leaving {
+  will-change: transform;
   transform: translateY(-100%);
   pointer-events: none;
 }
@@ -95,7 +95,6 @@ button {
     clip-path 0.72s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.55s ease;
-  will-change: clip-path, transform, opacity;
 }
 
 .intro-word.is-in {
@@ -136,38 +135,48 @@ button {
   clip-path: inset(0 0 0 0);
   transform: translateY(0);
   transition:
-    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: clip-path, transform, opacity;
 }
 
 .stage-spread.is-diptych {
   gap: var(--spread-gap, 24px);
 }
 
-/* Мгновенное скрытие старого кадра, пока качается новый */
+/* Мгновенное скрытие старого кадра, пока не готова хотя бы LQIP-подложка */
 .stage-spread.is-loading {
   opacity: 0 !important;
-  transition: opacity 0.14s ease !important;
+  transition: opacity 0.12s ease !important;
 }
 
+/* Одиночный кадр: width/height 100% + contain, чтобы 320px LQIP и 2560px JPEG совпадали пиксель-в-пиксель */
 .stage-photo {
+  width: 100%;
+  height: 100%;
   max-width: 100%;
   max-height: 100%;
-  width: auto;
-  height: auto;
   min-width: 0;
+  min-height: 0;
   object-fit: contain;
   display: block;
   -webkit-user-drag: none;
+  filter: blur(0);
+  transition: filter 0.32s ease;
 }
 
+.stage-photo.is-lqip {
+  filter: blur(6px);
+}
+
+/* Диптих: высота 100%, ширина авто с потолком пополам -> точный зазор даже на LQIP */
 .stage-spread.is-diptych .stage-photo {
+  width: auto;
+  height: 100%;
   max-width: calc((100% - var(--spread-gap, 24px)) / 2);
   max-height: 100%;
 }
 
-/* Минималистичный индикатор загрузки (появляется только при задержке > 220мс) */
+/* Минималистичный индикатор загрузки (только если нет даже превью дольше 220мс) */
 .stage-loader {
   position: absolute;
   top: 50%;
@@ -198,6 +207,7 @@ body.is-intro .stage-spread {
 }
 
 body.is-album-out .stage-spread {
+  will-change: opacity, transform;
   opacity: 0;
   transform: translateY(-8px);
   transition:
@@ -235,12 +245,13 @@ body.is-stage-fading .stage-spread {
 }
 
 .stage-spread.is-flowing {
+  will-change: clip-path, transform;
   opacity: 1;
   clip-path: inset(0 0 0 0);
   transform: translateY(0);
   transition:
-    clip-path 1.6s cubic-bezier(0.35, 0.05, 0.22, 1),
-    transform 1.6s cubic-bezier(0.35, 0.05, 0.22, 1);
+    clip-path 1.45s cubic-bezier(0.35, 0.05, 0.22, 1),
+    transform 1.45s cubic-bezier(0.35, 0.05, 0.22, 1);
 }
 
 .photo-error {
@@ -311,7 +322,8 @@ body.is-stage-fading .stage-spread {
   display: block;
   width: 100%;
   line-height: 0;
-  background: #f4f4f4;
+  background: #f2f2f2;
+  overflow: hidden;
 }
 
 .gallery-thumb-frame::after {
@@ -352,7 +364,6 @@ body.is-stage-fading .stage-spread {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity;
 }
 
 .info-overlay.is-open {
@@ -374,7 +385,6 @@ body.is-stage-fading .stage-spread {
   transition:
     opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
 }
 
 .info-overlay.is-open .info-panel {
@@ -471,7 +481,6 @@ body.is-album-out .bottom-nav {
   font-weight: 400;
   transform-origin: center center;
   transition: opacity 0.2s ease;
-  will-change: transform;
 }
 
 #info-toggle,
@@ -579,7 +588,6 @@ body.is-intro .custom-cursor {
   transition:
     transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform, opacity;
 }
 
 .cursor-motion.is-away,
