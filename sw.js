@@ -1,8 +1,8 @@
 /* Поднимай версию SHELL_CACHE только при несовместимых изменениях HTML/CSS/JS */
-const SHELL_CACHE = 'dr-shell-v3';
+const SHELL_CACHE = 'dr-shell-v4';
 const MEDIA_CACHE = 'dr-media-v3';
 const MEDIA_MAX_ENTRIES = 160;
-const NETWORK_TIMEOUT_MS = 3500;
+const JSON_TIMEOUT_MS = 1500;
 
 self.addEventListener('install', () => {
   self.skipWaiting();
