@@ -28,23 +28,28 @@
       "photos": [
         {
           "src": "images/p-1797523731275-gcxp.jpg",
-          "scale": 100
+          "scale": 100,
+          "thumb": "images/thumbs/t-1798102366156-1-iexu2.jpg"
         },
         {
           "src": "images/p-1797523741001-7hl9.jpg",
-          "scale": 100
+          "scale": 100,
+          "thumb": "images/thumbs/t-1798102366188-2-mvhwx.jpg"
         },
         {
           "src": "images/p-1797705548211-oluc.jpg",
-          "scale": 100
+          "scale": 100,
+          "thumb": "images/thumbs/t-1798102366210-3-xvdt4.jpg"
         },
         {
           "src": "images/p-1797523747801-8aor.jpg",
-          "scale": 100
+          "scale": 100,
+          "thumb": "images/thumbs/t-1798102366231-4-7j8cv.jpg"
         },
         {
           "src": "images/p-1797523757770-tshw.jpg",
-          "scale": 100
+          "scale": 100,
+          "thumb": "images/thumbs/t-1798102366250-5-sqxpc.jpg"
         },
         {
           "type": "diptych",
@@ -64,7 +69,8 @@
       "photos": [
         {
           "src": "images/p-1797880818420-o4jb.jpg",
-          "scale": 100
+          "scale": 100,
+          "thumb": "images/thumbs/t-1798102367143-6-n4rfy.jpg"
         },
         {
           "src": "images/p-1798052241140-3-q9ja7.jpg",
@@ -73,7 +79,8 @@
         },
         {
           "src": "images/p-1797961450693-fcue.jpg",
-          "scale": 80
+          "scale": 80,
+          "thumb": "images/thumbs/t-1798102367837-7-hvtsy.jpg"
         }
       ]
     }
