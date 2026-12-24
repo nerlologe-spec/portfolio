@@ -45,6 +45,7 @@ const stageEl = document.getElementById('stage');
 const stageFrameEl = document.getElementById('stage-frame');
 const stageSpreadEl = document.getElementById('stage-spread');
 const stageLoaderEl = document.getElementById('stage-loader');
+const heroLocationEl = document.getElementById('hero-location');
 const photoEl = document.getElementById('photo');
 const photoEl2 = document.getElementById('photo-2');
 const errorEl = document.getElementById('photo-error');
