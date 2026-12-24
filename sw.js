@@ -1,8 +1,8 @@
 /* Поднимай версию SHELL_CACHE только при несовместимых изменениях HTML/CSS/JS */
-const SHELL_CACHE = 'dr-shell-v2';
-const MEDIA_CACHE = 'dr-media-v2';
+const SHELL_CACHE = 'dr-shell-v3';
+const MEDIA_CACHE = 'dr-media-v3';
 const MEDIA_MAX_ENTRIES = 160;
-const NETWORK_TIMEOUT_MS = 1500;
+const NETWORK_TIMEOUT_MS = 3500;
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -36,9 +36,8 @@ async function handleMedia(req, queueBg) {
 
   const netRes = await fetch(req);
   if (netRes && netRes.ok && netRes.type === 'basic') {
-    const copy = netRes.clone();
     queueBg(
-      cache.put(req, copy)
+      cache.put(req, netRes.clone())
         .then(() => trimCache(cache, MEDIA_MAX_ENTRIES))
         .catch(() => {})
     );
@@ -50,28 +49,38 @@ async function handleShell(fetchUrl, cacheKey, queueBg) {
   const cache = await caches.open(SHELL_CACHE);
   const cached = await cache.match(cacheKey);
 
-  const controller = new AbortController();
-  const timer = cached
-    ? setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS)
-    : null;
+  // Запрос в сеть не обрываем: даже если сработал таймаут, свежий файл обновит кэш в фоне
+  const netPromise = fetch(fetchUrl, { cache: 'no-cache' })
+    .then((netRes) => {
+      if (netRes && netRes.ok) {
+        const putTask = cache.put(cacheKey, netRes.clone()).catch(() => {});
+        queueBg(putTask);
+        return { res: netRes, putTask };
+      }
+      return { res: netRes, putTask: Promise.resolve() };
+    })
+    .catch(() => null);
 
-  try {
-    const netRes = await fetch(fetchUrl, {
-      cache: 'no-cache',
-      signal: controller.signal
-    });
-    if (timer) clearTimeout(timer);
-
-    if (netRes && netRes.ok) {
-      queueBg(cache.put(cacheKey, netRes.clone()).catch(() => {}));
-      return netRes;
-    }
-    return cached || netRes;
-  } catch (err) {
-    if (timer) clearTimeout(timer);
-    if (cached) return cached;
-    throw err;
+  if (!cached) {
+    const net = await netPromise;
+    if (net && net.res) return net.res;
+    throw new Error('Network failed and no cache available');
   }
+
+  let timer;
+  const timeoutPromise = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(null), NETWORK_TIMEOUT_MS);
+  });
+
+  const winner = await Promise.race([netPromise, timeoutPromise]);
+  clearTimeout(timer);
+
+  if (winner && winner.res && winner.res.ok) {
+    return winner.res;
+  }
+
+  queueBg(netPromise.then((r) => r && r.putTask));
+  return cached;
 }
 
 self.addEventListener('fetch', (event) => {
