@@ -203,7 +203,8 @@ function normalizePortfolioData(raw) {
           };
         });
 
-      const title = typeof alb.title === 'string' ? alb.title.trim() : '';
+     const title = typeof alb.title === 'string' ? alb.title.trim() : '';
+      const location = typeof alb.location === 'string' ? alb.location.trim() : '';
       const baseSlug = slugify(alb.slug || title, `album-${idx + 1}`);
       let slug = baseSlug;
       let suffix = 2;
@@ -214,6 +215,7 @@ function normalizePortfolioData(raw) {
         id: typeof alb.id === 'string' && alb.id ? alb.id : `album-${idx + 1}`,
         slug,
         title,
+        location,
         photos
       };
     })
