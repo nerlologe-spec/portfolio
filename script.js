@@ -14,26 +14,25 @@ const FALLBACK_DATA = {
   ]
 };
 
-/* Ключевые тайминги (мс) и лимиты */
-const LOOP_ALBUMS = true;             // Бесконечная прокрутка с анимацией на стыке альбомов
+/* Тайминги (мс) и лимиты */
+const LOOP_ALBUMS = true;
 const INTRO_NAME_DELAY = 180;
 const INTRO_ROLE_DELAY = 680;
 const INTRO_WORD_ANIM_MS = 720;
-const INTRO_HOLD_AFTER_TEXT = 1300;   // Пауза после появления текста на заставке
-const INTRO_MAX_JSON_WAIT_MS = 1800;  // Макс. доп. ожидание photos.json на медленной сети
-const HERO_HOLD_MS = 950;             // Пауза заголовка при первом входе
-const ALBUM_HERO_HOLD_MS = 750;       // Пауза заголовка при смене альбома
-const MORPH_DURATION_MS = 1050;       // Сжатие заголовка в курсор при входе
-const ALBUM_MORPH_DURATION_MS = 920;  // Сжатие заголовка при смене альбома
-const PHOTO_REVEAL_DELAY_MS = 220;    // Старт проявления фото после начала сжатия
-const CURSOR_RETURN_DELAY = 350;      // Задержка при возврате мыши из-за пределов окна
-const LOADER_DELAY_MS = 220;          // Задержка показа индикатора загрузки на медленной сети
-const FETCH_TIMEOUT_MS = 25000;       // Таймаут сетевого запроса картинки
-const BG_THUMB_CONCURRENCY = 4;       // Параллельная предзагрузка лёгких превью
-const BG_FULL_CONCURRENCY = 1;        // Фоновая предзагрузка тяжёлых фото (не душит канал)
-const FULL_CACHE_LIMIT = 24;          // Лимит полноразмерных Blob URL в RAM (защита iOS)
-const THUMB_CACHE_LIMIT = 160;
-const NORMAL_CURSOR_SCALE = 16 / 24;  // 16px из базовых 24px
+const INTRO_HOLD_AFTER_TEXT = 1300;
+const INTRO_MAX_JSON_WAIT_MS = 1800;
+const HERO_HOLD_MS = 950;
+const ALBUM_HERO_HOLD_MS = 750;
+const MORPH_DURATION_MS = 1050;
+const ALBUM_MORPH_DURATION_MS = 920;
+const PHOTO_REVEAL_DELAY_MS = 220;
+const CURSOR_RETURN_DELAY = 350;
+const LOADER_DELAY_MS = 220;
+const FULL_LOAD_DEBOUNCE_MS = 140;
+const IMAGE_TIMEOUT_MS = 25000;
+const BG_THUMB_CONCURRENCY = 2;
+const BG_FULL_CONCURRENCY = 1;
+const NORMAL_CURSOR_SCALE = 16 / 24;
 
 const IS_FILE_PROTOCOL = window.location.protocol === 'file:';
 
@@ -83,23 +82,21 @@ let hasNavigatedMobile = false;
 let renderToken = 0;
 let currentVisualReadyPromise = Promise.resolve(true);
 let loaderDelayTimer = null;
+let fullLoadDelayTimer = null;
 
-/* Кэш Blob/ObjectURL + отменяемые запросы (AbortController) */
-const thumbCache = new Map(); // src -> { url, revoke }
-const fullCache = new Map();  // src -> { url, revoke }
-const activeFetches = new Map(); // src -> { controller, promise, isThumb, isBg, priority }
-const thumbPreloadQueue = [];
-const thumbPreloadSet = new Set();
-const fullPreloadQueue = [];
-const fullPreloadSet = new Set();
+/* Простой трекер загруженных изображений и фоновой предзагрузки (дисковый кэш держит sw.js) */
+const loadedUrls = new Set();
+const inflightLoads = new Map();
+const thumbQueue = [];
+const thumbQueuedSet = new Set();
+const fullQueue = [];
+const fullQueuedSet = new Set();
 let activeBgThumbs = 0;
 let activeBgFulls = 0;
-let activeHighPriority = 0;
-let activeHighControllers = new Set();
-let activeBgFullControllers = new Set();
+let activeHighCount = 0;
 let allThumbsQueued = false;
 
-/* Кэш геометрии для нулевого Layout Thrashing в mousemove */
+/* Кэш геометрии: ноль DOM-чтений внутри mousemove */
 let cachedNavRect = null;
 let cachedInfoRect = null;
 let cachedCursorHalfW = 55;
@@ -126,19 +123,9 @@ let touchStartY = 0;
 
 document.getElementById('year').textContent = new Date().getFullYear();
 
-/* Регистрация Service Worker */
 if ('serviceWorker' in navigator && !IS_FILE_PROTOCOL) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
-  });
-
-  navigator.serviceWorker.addEventListener('message', (event) => {
-    const msg = event.data;
-    if (!msg || msg.type !== 'PHOTOS_UPDATED' || typeof msg.text !== 'string') return;
-    try {
-      const parsed = JSON.parse(msg.text);
-      applyLoadedPortfolioData(parsed, true);
-    } catch (_) {}
   });
 }
 
@@ -148,14 +135,12 @@ function formatNum(n) {
 
 function clampScale(value) {
   const num = Number(value);
-  if (!Number.isFinite(num)) return 100;
-  return Math.min(100, Math.max(35, Math.round(num)));
+  return Number.isFinite(num) ? Math.min(100, Math.max(35, Math.round(num))) : 100;
 }
 
 function clampGap(value) {
   const num = Number(value);
-  if (!Number.isFinite(num)) return 24;
-  return Math.min(80, Math.max(0, Math.round(num)));
+  return Number.isFinite(num) ? Math.min(80, Math.max(0, Math.round(num))) : 24;
 }
 
 function positiveInt(value) {
@@ -184,7 +169,6 @@ function slugify(text, fallback = 'album') {
 
 function normalizePortfolioData(raw) {
   let rawAlbums = [];
-
   if (Array.isArray(raw)) {
     rawAlbums = [{ id: 'default', title: '', photos: raw }];
   } else if (raw && Array.isArray(raw.albums)) {
@@ -222,9 +206,7 @@ function normalizePortfolioData(raw) {
       const baseSlug = slugify(alb.slug || title, `album-${idx + 1}`);
       let slug = baseSlug;
       let suffix = 2;
-      while (usedSlugs.has(slug)) {
-        slug = `${baseSlug}-${suffix++}`;
-      }
+      while (usedSlugs.has(slug)) slug = `${baseSlug}-${suffix++}`;
       usedSlugs.add(slug);
 
       return {
@@ -257,14 +239,9 @@ const easeMorph = createCubicBezier(0.55, 0.05, 0.2, 1);
 const easeCatchup = createCubicBezier(0.22, 1, 0.36, 1);
 
 function getStageCenter() {
-  if (!stageFrameEl) {
-    return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-  }
+  if (!stageFrameEl) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
   const rect = stageFrameEl.getBoundingClientRect();
-  return {
-    x: rect.left + rect.width / 2,
-    y: rect.top + rect.height / 2
-  };
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
 
 function parsePositionFromHash(hashStr) {
@@ -277,8 +254,7 @@ function parsePositionFromHash(hashStr) {
   if (!clean || !ALBUMS.length) return { albumIndex: 0, photoIndex: 0 };
 
   const slugParts = clean.split('/');
-  const slugCandidate = slugParts[0].toLowerCase();
-  const bySlug = ALBUMS.findIndex((a) => a.slug === slugCandidate);
+  const bySlug = ALBUMS.findIndex((a) => a.slug === slugParts[0].toLowerCase());
   if (bySlug !== -1) {
     const p = slugParts[1] ? parseInt(slugParts[1], 10) - 1 : 0;
     const safeP = Number.isInteger(p) && p >= 0 && p < ALBUMS[bySlug].photos.length ? p : 0;
@@ -327,10 +303,7 @@ function getSlideLabel(albumIndex, photoIndex) {
 }
 
 function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function updateMobileCaption() {
@@ -349,153 +322,7 @@ function updateMobileCaption() {
   }
 }
 
-/* ===== LRU-кэш изображений и управляемый загрузчик с AbortController ===== */
-function getCachedAssetUrl(src, isThumb = false) {
-  if (!src) return '';
-  const primary = isThumb ? thumbCache : fullCache;
-  const secondary = isThumb ? fullCache : thumbCache;
-  let entry = primary.get(src);
-  if (entry) {
-    // Обновляем порядок LRU
-    primary.delete(src);
-    primary.set(src, entry);
-    return entry.url;
-  }
-  entry = secondary.get(src);
-  if (entry) return entry.url;
-  return '';
-}
-
-function putCachedAsset(src, url, revoke, isThumb) {
-  const map = isThumb ? thumbCache : fullCache;
-  const limit = isThumb ? THUMB_CACHE_LIMIT : FULL_CACHE_LIMIT;
-
-  if (map.has(src)) {
-    const prev = map.get(src);
-    if (prev.url !== url && prev.revoke) URL.revokeObjectURL(prev.url);
-    map.delete(src);
-  }
-  map.set(src, { url, revoke });
-
-  if (map.size > limit) {
-    const activeUrl1 = photoEl.getAttribute('src') || '';
-    const activeUrl2 = photoEl2.getAttribute('src') || '';
-    for (const [k, v] of map.entries()) {
-      if (map.size <= limit) break;
-      if (v.url === activeUrl1 || v.url === activeUrl2) continue;
-      map.delete(k);
-      if (v.revoke) URL.revokeObjectURL(v.url);
-    }
-  }
-}
-
-function loadViaImageTag(src, isThumb) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.decoding = 'async';
-    const done = (ok) => {
-      if (ok) putCachedAsset(src, src, false, isThumb);
-      resolve({ ok, src, url: ok ? src : '', aborted: false });
-    };
-    img.onload = () => {
-      if (typeof img.decode === 'function') {
-        img.decode().then(() => done(true)).catch(() => done(true));
-      } else {
-        done(true);
-      }
-    };
-    img.onerror = () => done(false);
-    img.src = src;
-  });
-}
-
-function fetchMediaAsset(src, { isThumb = false, highPriority = false, isBg = false } = {}) {
-  if (!src) return Promise.resolve({ ok: false, src: '', url: '', aborted: false });
-
-  const cachedUrl = getCachedAssetUrl(src, isThumb);
-  if (cachedUrl) {
-    return Promise.resolve({ ok: true, src, url: cachedUrl, aborted: false });
-  }
-
-  const existing = activeFetches.get(src);
-  if (existing) {
-    // Если запрос шёл в фоне, а теперь стал срочным — не даём фоновой отмене убить его
-    if (highPriority && existing.isBg) {
-      existing.isBg = false;
-      activeBgFullControllers.delete(existing.controller);
-      activeHighControllers.add(existing.controller);
-    }
-    return existing.promise;
-  }
-
-  if (IS_FILE_PROTOCOL) {
-    const p = loadViaImageTag(src, isThumb).finally(() => activeFetches.delete(src));
-    activeFetches.set(src, { controller: null, promise: p, isThumb, isBg });
-    return p;
-  }
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-
-  if (highPriority) {
-    activeHighPriority++;
-    activeHighControllers.add(controller);
-  } else if (isBg && !isThumb) {
-    activeBgFullControllers.add(controller);
-  }
-
-  const fetchOpts = { signal: controller.signal };
-  try {
-    fetchOpts.priority = highPriority ? 'high' : (isThumb ? 'auto' : 'low');
-  } catch (_) {}
-
-  const promise = fetch(src, fetchOpts)
-    .then((res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.blob();
-    })
-    .then((blob) => {
-      const url = URL.createObjectURL(blob);
-      putCachedAsset(src, url, true, isThumb);
-      return { ok: true, src, url, aborted: false };
-    })
-    .catch((err) => {
-      const aborted = err && err.name === 'AbortError';
-      return { ok: false, src, url: '', aborted };
-    })
-    .finally(() => {
-      clearTimeout(timeoutId);
-      activeFetches.delete(src);
-      activeHighControllers.delete(controller);
-      activeBgFullControllers.delete(controller);
-      if (highPriority) {
-        activeHighPriority = Math.max(0, activeHighPriority - 1);
-      }
-      drainPreloadQueues();
-    });
-
-  activeFetches.set(src, { controller, promise, isThumb, isBg });
-  return promise;
-}
-
-/* Прерываем устаревшие срочные загрузки при быстром перелистывании */
-function abortStaleHighPriority(keepSourcesSet) {
-  for (const [src, entry] of activeFetches.entries()) {
-    if (!entry.controller) continue;
-    if (!keepSourcesSet.has(src) && activeHighControllers.has(entry.controller)) {
-      entry.controller.abort();
-    }
-  }
-}
-
-/* Прерываем фоновую загрузку тяжёлых фото (например, при открытии Catalog) */
-function abortBackgroundFullLoads() {
-  activeBgFullControllers.forEach((ctrl) => ctrl.abort());
-  activeBgFullControllers.clear();
-  fullPreloadQueue.length = 0;
-  fullPreloadSet.clear();
-}
-
+/* ===== Загрузка изображений и фоновые очереди ===== */
 function getSlideFullSources(slide) {
   if (!slide) return [];
   return slide.type === 'diptych' && slide.src2 ? [slide.src, slide.src2] : [slide.src];
@@ -509,105 +336,132 @@ function getSlideThumbSources(slide) {
   return slide.thumb ? [slide.thumb] : [];
 }
 
-function enqueueThumbPreload(src) {
-  if (!src) return;
-  if (getCachedAssetUrl(src, true) || thumbPreloadSet.has(src)) return;
-  thumbPreloadSet.add(src);
-  thumbPreloadQueue.push(src);
+function loadImage(src, highPriority = false) {
+  if (!src) return Promise.resolve({ ok: false, src: '' });
+  if (loadedUrls.has(src)) return Promise.resolve({ ok: true, src });
+  if (inflightLoads.has(src)) return inflightLoads.get(src);
+
+  if (highPriority) activeHighCount++;
+
+  const promise = new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    try {
+      img.fetchPriority = highPriority ? 'high' : 'low';
+    } catch (_) {}
+
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      inflightLoads.delete(src);
+      if (ok) loadedUrls.add(src);
+      if (highPriority) activeHighCount = Math.max(0, activeHighCount - 1);
+      resolve({ ok, src });
+      drainQueues();
+    };
+
+    const timer = setTimeout(() => finish(false), IMAGE_TIMEOUT_MS);
+
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(() => finish(true)).catch(() => finish(true));
+      } else {
+        finish(true);
+      }
+    };
+
+    img.onerror = () => finish(false);
+    img.src = src;
+  });
+
+  inflightLoads.set(src, promise);
+  return promise;
 }
 
-function enqueueFullPreload(src) {
-  if (!src) return;
-  if (getCachedAssetUrl(src, false) || fullPreloadSet.has(src)) return;
-  fullPreloadSet.add(src);
-  fullPreloadQueue.push(src);
+function enqueueThumb(src) {
+  if (!src || loadedUrls.has(src) || inflightLoads.has(src) || thumbQueuedSet.has(src)) return;
+  thumbQueuedSet.add(src);
+  thumbQueue.push(src);
 }
 
-/* Очередь предзагрузки: сначала ВСЕ лёгкие WebP-превью, потом тяжёлые фото по 1 */
-function drainPreloadQueues() {
-  if (activeHighPriority > 0) return;
+function enqueueFull(src) {
+  if (!src || loadedUrls.has(src) || inflightLoads.has(src) || fullQueuedSet.has(src)) return;
+  fullQueuedSet.add(src);
+  fullQueue.push(src);
+}
 
-  while (activeBgThumbs < BG_THUMB_CONCURRENCY && thumbPreloadQueue.length > 0) {
-    const src = thumbPreloadQueue.shift();
-    thumbPreloadSet.delete(src);
-    if (getCachedAssetUrl(src, true)) continue;
+function drainQueues() {
+  if (activeHighCount > 0 || isGalleryOpen) return;
+
+  while (activeBgThumbs < BG_THUMB_CONCURRENCY && thumbQueue.length > 0) {
+    const src = thumbQueue.shift();
+    thumbQueuedSet.delete(src);
+    if (loadedUrls.has(src) || inflightLoads.has(src)) continue;
 
     activeBgThumbs++;
-    fetchMediaAsset(src, { isThumb: true, highPriority: false, isBg: true }).finally(() => {
+    loadImage(src, false).finally(() => {
       activeBgThumbs = Math.max(0, activeBgThumbs - 1);
-      drainPreloadQueues();
+      drainQueues();
     });
   }
 
-  // Тяжёлые фото не качаем в фоне, пока открыт Catalog или ещё есть очередь превью
-  if (isGalleryOpen || thumbPreloadQueue.length > 0 || activeBgThumbs > 0) return;
+  if (thumbQueue.length > 0 || activeBgThumbs > 0) return;
 
-  while (activeBgFulls < BG_FULL_CONCURRENCY && fullPreloadQueue.length > 0) {
-    const src = fullPreloadQueue.shift();
-    fullPreloadSet.delete(src);
-    if (getCachedAssetUrl(src, false)) continue;
+  while (activeBgFulls < BG_FULL_CONCURRENCY && fullQueue.length > 0) {
+    const src = fullQueue.shift();
+    fullQueuedSet.delete(src);
+    if (loadedUrls.has(src) || inflightLoads.has(src)) continue;
 
     activeBgFulls++;
-    fetchMediaAsset(src, { isThumb: false, highPriority: false, isBg: true }).finally(() => {
+    loadImage(src, false).finally(() => {
       activeBgFulls = Math.max(0, activeBgFulls - 1);
-      drainPreloadQueues();
+      drainQueues();
     });
   }
 }
 
-function queueAllThumbnailsOnce() {
+function queueAllThumbsOnce() {
   if (allThumbsQueued || !ALBUMS.length) return;
   allThumbsQueued = true;
 
-  // Сначала превью текущего альбома, затем остальных
-  const order = [];
   for (let i = 0; i < ALBUMS.length; i++) {
-    order.push((currentAlbumIndex + i) % ALBUMS.length);
-  }
-  order.forEach((aIdx) => {
-    ALBUMS[aIdx].photos.forEach((slide) => {
-      getSlideThumbSources(slide).forEach(enqueueThumbPreload);
+    const album = ALBUMS[(currentAlbumIndex + i) % ALBUMS.length];
+    album.photos.forEach((slide) => {
+      getSlideThumbSources(slide).forEach(enqueueThumb);
     });
-  });
+  }
 }
 
-function schedulePreloads(deep = false) {
+function schedulePreloads() {
   const album = ALBUMS[currentAlbumIndex];
   if (!album) return;
 
-  queueAllThumbnailsOnce();
+  queueAllThumbsOnce();
 
-  const aheadCount = deep ? 3 : 2;
-  for (let offset = 1; offset <= aheadCount; offset++) {
-    const idx = currentPhotoIndex + offset;
-    if (idx < album.photos.length) {
-      getSlideFullSources(album.photos[idx]).forEach(enqueueFullPreload);
-    } else {
-      break;
-    }
+  // Предзагружаем только ближайший следующий и предыдущий кадр
+  if (currentPhotoIndex + 1 < album.photos.length) {
+    getSlideFullSources(album.photos[currentPhotoIndex + 1]).forEach(enqueueFull);
+  } else if (currentAlbumIndex + 1 < ALBUMS.length) {
+    getSlideFullSources(ALBUMS[currentAlbumIndex + 1].photos[0]).forEach(enqueueFull);
+  } else if (LOOP_ALBUMS && ALBUMS.length > 1) {
+    getSlideFullSources(ALBUMS[0].photos[0]).forEach(enqueueFull);
   }
 
   if (currentPhotoIndex - 1 >= 0) {
-    getSlideFullSources(album.photos[currentPhotoIndex - 1]).forEach(enqueueFullPreload);
-  }
-
-  if (currentAlbumIndex + 1 < ALBUMS.length) {
-    getSlideFullSources(ALBUMS[currentAlbumIndex + 1].photos[0]).forEach(enqueueFullPreload);
+    getSlideFullSources(album.photos[currentPhotoIndex - 1]).forEach(enqueueFull);
+  } else if (currentAlbumIndex - 1 >= 0) {
+    const prevAlb = ALBUMS[currentAlbumIndex - 1];
+    getSlideFullSources(prevAlb.photos[prevAlb.photos.length - 1]).forEach(enqueueFull);
   } else if (LOOP_ALBUMS && ALBUMS.length > 1) {
-    getSlideFullSources(ALBUMS[0].photos[0]).forEach(enqueueFullPreload);
+    const lastAlb = ALBUMS[ALBUMS.length - 1];
+    getSlideFullSources(lastAlb.photos[lastAlb.photos.length - 1]).forEach(enqueueFull);
   }
 
-  if (currentPhotoIndex === 0) {
-    if (currentAlbumIndex - 1 >= 0) {
-      const prevAlb = ALBUMS[currentAlbumIndex - 1];
-      getSlideFullSources(prevAlb.photos[prevAlb.photos.length - 1]).forEach(enqueueFullPreload);
-    } else if (LOOP_ALBUMS && ALBUMS.length > 1) {
-      const lastAlb = ALBUMS[ALBUMS.length - 1];
-      getSlideFullSources(lastAlb.photos[lastAlb.photos.length - 1]).forEach(enqueueFullPreload);
-    }
-  }
-
-  drainPreloadQueues();
+  drainQueues();
 }
 
 function hideStageLoader() {
@@ -625,7 +479,7 @@ function scheduleStageLoader(token) {
   }, LOADER_DELAY_MS);
 }
 
-/* ===== Кэшированная геометрия и курсор без Layout Thrashing ===== */
+/* ===== Кэшированная геометрия и курсор ===== */
 function refreshLayoutCache() {
   if (isTouchOnly) return;
   cachedNavRect = bottomNav ? bottomNav.getBoundingClientRect() : null;
@@ -638,10 +492,9 @@ function refreshLayoutCache() {
     lastMeasuredCursorText = text;
     const rect = cursorScaleEl.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      // Нормализуем под рабочий масштаб, даже если измерили в фазе hero
-      const scaleFactor = bootPhase === 'ready' ? 1 : NORMAL_CURSOR_SCALE;
-      cachedCursorHalfW = (rect.width * scaleFactor) / 2;
-      cachedCursorHalfH = (rect.height * scaleFactor) / 2;
+      const k = bootPhase === 'ready' ? 1 : NORMAL_CURSOR_SCALE;
+      cachedCursorHalfW = (rect.width * k) / 2;
+      cachedCursorHalfH = (rect.height * k) / 2;
     }
   }
 }
@@ -680,9 +533,7 @@ function startCatchup(duration = 280) {
 
     const raw = Math.min(1, (now - startTime) / duration);
     const t = easeCatchup(raw);
-    const x = fromX + (pointerX - fromX) * t;
-    const y = fromY + (pointerY - fromY) * t;
-    setCursorPosition(x, y);
+    setCursorPosition(fromX + (pointerX - fromX) * t, fromY + (pointerY - fromY) * t);
     syncCursorSuppression();
 
     if (raw < 1) {
@@ -768,7 +619,7 @@ function updateCursorLabel() {
   }
 }
 
-/* ===== Отрисовка слайда с LQIP-подложкой и плавным переходом в полный JPEG ===== */
+/* ===== Отрисовка слайда: мгновенный LQIP + дебаунс полного JPEG ===== */
 function applySpreadImages(album, item, urls, isLqip) {
   const scale = clampScale(item.scale);
   const isDiptych = item.type === 'diptych' && Boolean(item.src2) && urls.length >= 2;
@@ -781,13 +632,13 @@ function applySpreadImages(album, item, urls, isLqip) {
   stageSpreadEl.style.setProperty('--spread-gap', `${clampGap(item.gap)}px`);
 
   photoEl.hidden = false;
-  photoEl.src = urls[0];
+  if (photoEl.getAttribute('src') !== urls[0]) photoEl.src = urls[0];
   photoEl.alt = isDiptych ? `${altBase} (left)` : altBase;
   photoEl.classList.toggle('is-lqip', isLqip);
 
   if (isDiptych) {
     photoEl2.hidden = false;
-    photoEl2.src = urls[1];
+    if (photoEl2.getAttribute('src') !== urls[1]) photoEl2.src = urls[1];
     photoEl2.alt = `${altBase} (right)`;
     photoEl2.classList.toggle('is-lqip', isLqip);
   } else {
@@ -800,10 +651,12 @@ function applySpreadImages(album, item, urls, isLqip) {
 
 function render(options = {}) {
   const token = ++renderToken;
+  clearTimeout(fullLoadDelayTimer);
+  fullLoadDelayTimer = null;
+  hideStageLoader();
+
   const album = ALBUMS[currentAlbumIndex];
   const item = album && album.photos[currentPhotoIndex];
-
-  hideStageLoader();
 
   if (!item) {
     stageSpreadEl.hidden = true;
@@ -825,15 +678,11 @@ function render(options = {}) {
   const fullSources = getSlideFullSources(item);
   const thumbSources = getSlideThumbSources(item);
 
-  // Прерываем устаревшие срочные запросы пропущенных кликов
-  abortStaleHighPriority(new Set([...fullSources, ...thumbSources]));
-
-  // 1. Лучший путь: полный JPEG уже в кэше RAM -> мгновенный показ без размытия
-  const cachedFullUrls = fullSources.map((s) => getCachedAssetUrl(s, false));
-  if (cachedFullUrls.every(Boolean)) {
-    applySpreadImages(album, item, cachedFullUrls, false);
+  // 1. Полный JPEG уже загружен -> мгновенный показ без размытия
+  if (fullSources.every((s) => loadedUrls.has(s))) {
+    applySpreadImages(album, item, fullSources, false);
     stageSpreadEl.classList.remove('is-loading');
-    schedulePreloads(Boolean(options.deepPreload));
+    schedulePreloads();
     currentVisualReadyPromise = Promise.resolve(true);
     return currentVisualReadyPromise;
   }
@@ -841,42 +690,37 @@ function render(options = {}) {
   errorEl.hidden = true;
   stageSpreadEl.hidden = false;
 
-  let resolveVisualReady;
+  let resolveVisual;
   const visualReadyPromise = new Promise((resolve) => {
-    resolveVisualReady = resolve;
+    resolveVisual = resolve;
   });
   let visualResolved = false;
   const markVisualReady = (ok) => {
     if (visualResolved) return;
     visualResolved = true;
-    resolveVisualReady(ok);
+    resolveVisual(ok);
   };
 
   let fullFinished = false;
+  const hasThumbs = thumbSources.length === fullSources.length;
 
-  // 2. Быстрый LQIP: если превью уже в памяти, показываем композицию сразу (0мс)
-  const cachedThumbUrls = thumbSources.map((s) => getCachedAssetUrl(s, true));
-  const hasCachedThumbs = thumbSources.length === fullSources.length && cachedThumbUrls.every(Boolean);
-
-  if (hasCachedThumbs) {
-    applySpreadImages(album, item, cachedThumbUrls, true);
+  // 2. LQIP: если превью уже готово — показываем композицию за 0мс
+  if (hasThumbs && thumbSources.every((s) => loadedUrls.has(s))) {
+    applySpreadImages(album, item, thumbSources, true);
     stageSpreadEl.classList.remove('is-loading');
     markVisualReady(true);
   } else {
-    // Превью ещё не скачано: скрываем старое фото и запускаем лоадер при задержке > 220мс
     if (!options.suppressLoadingClass) {
       stageSpreadEl.classList.add('is-loading');
     }
     scheduleStageLoader(token);
 
-    if (thumbSources.length === fullSources.length) {
-      Promise.all(
-        thumbSources.map((src) => fetchMediaAsset(src, { isThumb: true, highPriority: true }))
-      ).then((thumbRes) => {
+    if (hasThumbs) {
+      Promise.all(thumbSources.map((s) => loadImage(s, true))).then((thumbRes) => {
         if (token !== renderToken || fullFinished) return;
         if (thumbRes.every((r) => r.ok)) {
           hideStageLoader();
-          applySpreadImages(album, item, thumbRes.map((r) => r.url), true);
+          applySpreadImages(album, item, thumbSources, true);
           requestAnimationFrame(() => {
             if (token === renderToken && !fullFinished) {
               stageSpreadEl.classList.remove('is-loading');
@@ -888,51 +732,54 @@ function render(options = {}) {
     }
   }
 
-  // 3. Основная загрузка полного 2560px JPEG (с отменой при следующем клике)
-  Promise.all(
-    fullSources.map((src) => fetchMediaAsset(src, { isThumb: false, highPriority: true }))
-  ).then((results) => {
-    if (token !== renderToken) {
-      markVisualReady(false);
-      return;
-    }
+  // 3. Основной 2560px JPEG (с дебаунсом 140мс при быстром листании)
+  const startFullLoad = () => {
+    fullLoadDelayTimer = null;
+    if (token !== renderToken) return;
 
-    fullFinished = true;
-    hideStageLoader();
-
-    const failed = results.find((r) => !r.ok);
-    if (failed) {
-      if (failed.aborted) {
+    Promise.all(fullSources.map((s) => loadImage(s, true))).then((results) => {
+      if (token !== renderToken) {
         markVisualReady(false);
         return;
       }
-      // Если LQIP уже показан, не ломаем экран ошибкой; иначе показываем сообщение
-      if (!visualResolved) {
-        stageSpreadEl.hidden = true;
-        stageSpreadEl.classList.remove('is-loading');
-        errorEl.hidden = false;
-        errorEl.textContent = `Не удалось загрузить файл: ${failed.src}`;
-        markVisualReady(false);
-      }
-      return;
-    }
 
-    const fullUrls = results.map((r) => r.url);
-    applySpreadImages(album, item, fullUrls, false);
-    requestAnimationFrame(() => {
-      if (token === renderToken) {
-        stageSpreadEl.classList.remove('is-loading');
+      fullFinished = true;
+      hideStageLoader();
+
+      const failed = results.find((r) => !r.ok);
+      if (failed) {
+        if (!visualResolved) {
+          stageSpreadEl.hidden = true;
+          stageSpreadEl.classList.remove('is-loading');
+          errorEl.hidden = false;
+          errorEl.textContent = `Не удалось загрузить файл: ${failed.src}`;
+          markVisualReady(false);
+        }
+        return;
       }
+
+      applySpreadImages(album, item, fullSources, false);
+      requestAnimationFrame(() => {
+        if (token === renderToken) {
+          stageSpreadEl.classList.remove('is-loading');
+        }
+      });
+      markVisualReady(true);
+      schedulePreloads();
     });
-    markVisualReady(true);
-    schedulePreloads(Boolean(options.deepPreload));
-  });
+  };
+
+  if (options.immediate) {
+    startFullLoad();
+  } else {
+    fullLoadDelayTimer = setTimeout(startFullLoad, FULL_LOAD_DEBOUNCE_MS);
+  }
 
   currentVisualReadyPromise = visualReadyPromise;
   return visualReadyPromise;
 }
 
-/* Переход к другому альбому: «Название альбома - 1/5» -> сжатие в курсор */
+/* Переход к другому альбому */
 function transitionToAlbum(targetAlbumIndex, targetPhotoIndex) {
   if (bootPhase !== 'ready' || isTransitioning) return;
 
@@ -941,13 +788,14 @@ function transitionToAlbum(targetAlbumIndex, targetPhotoIndex) {
   stopCatchup();
   clearTimeout(returnTimer);
   returnTimer = null;
+  clearTimeout(fullLoadDelayTimer);
+  fullLoadDelayTimer = null;
   hideStageLoader();
 
-  // Начинаем качать целевой слайд (превью + полный JPEG) заранее, пока уходит старый
   const targetSlide = ALBUMS[targetAlbumIndex] && ALBUMS[targetAlbumIndex].photos[targetPhotoIndex];
   if (targetSlide) {
-    getSlideThumbSources(targetSlide).forEach((s) => fetchMediaAsset(s, { isThumb: true, highPriority: true }));
-    getSlideFullSources(targetSlide).forEach((s) => fetchMediaAsset(s, { isThumb: false, highPriority: true }));
+    getSlideThumbSources(targetSlide).forEach((s) => loadImage(s, true));
+    getSlideFullSources(targetSlide).forEach((s) => loadImage(s, true));
   }
 
   document.body.classList.add('is-album-out');
@@ -959,7 +807,7 @@ function transitionToAlbum(targetAlbumIndex, targetPhotoIndex) {
 
     document.body.classList.remove('is-album-out');
     document.body.classList.add('is-hero');
-    render({ deepPreload: true });
+    render({ immediate: true });
 
     const center = getStageCenter();
     setCursorPosition(center.x, center.y);
@@ -988,12 +836,11 @@ function step(delta) {
 
   if (nextPhoto >= 0 && nextPhoto < album.photos.length) {
     currentPhotoIndex = nextPhoto;
-    render();
+    render({ immediate: false });
     return;
   }
 
   const nextAlbum = currentAlbumIndex + (delta > 0 ? 1 : -1);
-
   if (nextAlbum >= 0 && nextAlbum < ALBUMS.length) {
     const targetPhoto = delta > 0 ? 0 : ALBUMS[nextAlbum].photos.length - 1;
     transitionToAlbum(nextAlbum, targetPhoto);
@@ -1012,7 +859,7 @@ function step(delta) {
   }
 }
 
-/* Ленивая сборка каталога с точными aspect-ratio и переиспользованием кэша превью */
+/* Ленивая сборка каталога с точными пропорциями и фиксацией загруженных превью */
 function buildGallery() {
   if (isGalleryBuilt || !ALBUMS.length) return;
   isGalleryBuilt = true;
@@ -1046,12 +893,17 @@ function buildGallery() {
         }
 
         const img = document.createElement('img');
-        const cached = getCachedAssetUrl(part.src, true);
-        img.src = cached || part.src;
+        img.src = part.src;
         img.alt = album.title
           ? `${album.title}${part.side ? ` (${part.side})` : ''}`
           : `Photograph ${photoIndex + 1}`;
         img.decoding = 'async';
+
+        if (img.complete && img.naturalWidth > 0) {
+          loadedUrls.add(part.src);
+        } else {
+          img.addEventListener('load', () => loadedUrls.add(part.src), { once: true });
+        }
 
         frame.appendChild(img);
         btn.appendChild(frame);
@@ -1112,10 +964,6 @@ function openGallery() {
   if (bootPhase !== 'ready' || isTransitioning || isGalleryOpen) return;
   if (isInfoOpen) resetInfoImmediate();
 
-  // Освобождаем канал от фоновых 2560px фото, чтобы превью каталога догрузились первыми
-  abortBackgroundFullLoads();
-  buildGallery();
-
   isGalleryOpen = true;
   cursorOverrideText = null;
   updateNavButtons();
@@ -1123,6 +971,8 @@ function openGallery() {
 
   document.body.classList.add('is-gallery-open');
   galleryOverlay.hidden = false;
+  buildGallery();
+
   void galleryOverlay.offsetWidth;
   requestAnimationFrame(() => {
     galleryOverlay.classList.add('is-open');
@@ -1151,16 +1001,15 @@ function closeGallery(targetAlbumIndex, targetPhotoIndex) {
       galleryOverlay.hidden = true;
       isTransitioning = false;
       updateCursorLabel();
-      schedulePreloads(false);
+      schedulePreloads();
     }, 420);
     return;
   }
 
-  // Начинаем качать выбранный кадр сразу, пока закрывается сетка Catalog
   const chosenSlide = ALBUMS[targetAlbumIndex] && ALBUMS[targetAlbumIndex].photos[targetPhotoIndex];
   if (chosenSlide) {
-    getSlideThumbSources(chosenSlide).forEach((s) => fetchMediaAsset(s, { isThumb: true, highPriority: true }));
-    getSlideFullSources(chosenSlide).forEach((s) => fetchMediaAsset(s, { isThumb: false, highPriority: true }));
+    getSlideThumbSources(chosenSlide).forEach((s) => loadImage(s, true));
+    getSlideFullSources(chosenSlide).forEach((s) => loadImage(s, true));
   }
 
   document.body.classList.add('is-stage-fading');
@@ -1176,9 +1025,9 @@ function closeGallery(targetAlbumIndex, targetPhotoIndex) {
     currentPhotoIndex = targetPhotoIndex;
 
     const myToken = renderToken + 1;
-    const readyTask = render({ suppressLoadingClass: true });
+    const readyTask = render({ immediate: true, suppressLoadingClass: true });
 
-    // Ждём визуальную готовность (LQIP или полный кадр), но не дольше 650мс, чтобы интерфейс не мог зависнуть
+    // Предохранитель 650мс: интерфейс не зависнет даже при потере пакетов
     Promise.race([
       readyTask,
       new Promise((resolve) => setTimeout(() => resolve('timeout'), 650))
@@ -1197,7 +1046,6 @@ function closeGallery(targetAlbumIndex, targetPhotoIndex) {
       }
 
       if (status === 'timeout') {
-        // Нет даже превью на мёртвой сети: снимаем блок управления, кадр проявится по мере загрузки
         stageSpreadEl.classList.remove('is-flow-prep');
         stageSpreadEl.classList.add('is-loading');
         isTransitioning = false;
@@ -1260,7 +1108,7 @@ function closeInfo() {
   }, 460);
 }
 
-/* Фаза 2: «Название альбома - 1/5» (24px) стоит в центре фото-зоны */
+/* Фаза 2: Заголовок альбома по центру */
 function enterHeroPhase() {
   if (bootPhase !== 'intro') return;
   bootPhase = 'hero';
@@ -1280,7 +1128,7 @@ function enterHeroPhase() {
   }, HERO_HOLD_MS);
 }
 
-/* Фаза 3: Заголовок плавно сжимается до 16px и становится курсором */
+/* Фаза 3: Сжатие заголовка в курсор */
 function startHeroMorph(durationMs = MORPH_DURATION_MS) {
   if (bootPhase !== 'hero') return;
   bootPhase = 'morphing';
@@ -1312,8 +1160,7 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
     const raw = Math.min(1, (now - startTime) / durationMs);
     const tScale = easeMorph(raw);
 
-    const scale = 1 + (NORMAL_CURSOR_SCALE - 1) * tScale;
-    setCursorScale(scale);
+    setCursorScale(1 + (NORMAL_CURSOR_SCALE - 1) * tScale);
 
     if (!flyingToPointer && !isTouchOnly && hasPointer && isPointerInside) {
       flyingToPointer = true;
@@ -1326,9 +1173,10 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
       const span = Math.max(0.25, 1 - flightStartRaw);
       const flightRaw = Math.min(1, (raw - flightStartRaw) / span);
       const tPos = easeMorph(flightRaw);
-      const x = flightStartX + (pointerX - flightStartX) * tPos;
-      const y = flightStartY + (pointerY - flightStartY) * tPos;
-      setCursorPosition(x, y);
+      setCursorPosition(
+        flightStartX + (pointerX - flightStartX) * tPos,
+        flightStartY + (pointerY - flightStartY) * tPos
+      );
     } else if (!flyingToPointer) {
       const center = getStageCenter();
       setCursorPosition(center.x, center.y);
@@ -1360,9 +1208,8 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
 
     if (hasPointer && isPointerInside) {
       const dist = Math.hypot(pointerX - cursorX, pointerY - cursorY);
-      if (dist > 2) {
-        startCatchup(240);
-      } else {
+      if (dist > 2) startCatchup(240);
+      else {
         setCursorPosition(pointerX, pointerY);
         syncCursorSuppression();
       }
@@ -1376,7 +1223,7 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
   requestAnimationFrame(tick);
 }
 
-/* Фаза 1: Заставка (синхронизирована с photos.json, чтобы не было пустого заголовка) */
+/* Фаза 1: Заставка (синхронизирована с загрузкой photos.json) */
 function triggerIntroExit() {
   if (introExitScheduled) return;
   introExitScheduled = true;
@@ -1427,6 +1274,7 @@ function runIntro() {
   }, minExitAt);
 }
 
+/* Подстановка данных Information из photos.json */
 function normalizeInfoUrl(raw) {
   const s = String(raw || '').trim();
   if (!s || /^javascript:/i.test(s)) return '';
@@ -1529,37 +1377,27 @@ function renderInfoPanel(info) {
   }
 }
 
-function applyLoadedPortfolioData(data, isBackgroundUpdate = false) {
-  const nextAlbums = normalizePortfolioData(data);
-  if (data && !Array.isArray(data) && data.info) {
-    renderInfoPanel(data.info);
-  }
-
-  if (isBackgroundUpdate) {
-    if (!nextAlbums.length) return;
-    ALBUMS = nextAlbums;
-    allThumbsQueued = false;
-    if (currentAlbumIndex >= ALBUMS.length) currentAlbumIndex = 0;
-    if (currentPhotoIndex >= ALBUMS[currentAlbumIndex].photos.length) currentPhotoIndex = 0;
-    isGalleryBuilt = false;
-    if (isGalleryOpen) buildGallery();
-    render({ deepPreload: false });
-    return;
-  }
-
-  ALBUMS = nextAlbums;
-  loadErrorMsg = '';
-}
-
 async function loadPhotos() {
   try {
-    const res = await fetch('photos.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    applyLoadedPortfolioData(data, false);
+    let data;
+    if (window.__PHOTOS_REQ__) {
+      data = await window.__PHOTOS_REQ__;
+      if (data && data.__error) throw data.__error;
+    } else {
+      const res = await fetch('photos.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      data = await res.json();
+    }
+
+    ALBUMS = normalizePortfolioData(data);
+    if (data && !Array.isArray(data) && data.info) {
+      renderInfoPanel(data.info);
+    }
+    loadErrorMsg = '';
   } catch (_) {
     if (IS_FILE_PROTOCOL) {
-      applyLoadedPortfolioData(FALLBACK_DATA, false);
+      ALBUMS = normalizePortfolioData(FALLBACK_DATA);
+      loadErrorMsg = '';
     } else {
       ALBUMS = [];
       loadErrorMsg = 'Не удалось загрузить photos.json. Проверь соединение и обнови страницу.';
@@ -1572,13 +1410,14 @@ async function loadPhotos() {
   currentAlbumIndex = pos.albumIndex;
   currentPhotoIndex = pos.photoIndex;
   updateNavButtons();
-  render({ deepPreload: true });
+  render({ immediate: true });
 
   if (introMinElapsed && !introExitScheduled) {
     triggerIntroExit();
   }
 }
 
+/* ===== События навигации и ввода ===== */
 window.addEventListener('hashchange', () => {
   if (!ALBUMS.length) return;
   const pos = parsePositionFromHash(window.location.hash);
@@ -1593,7 +1432,7 @@ window.addEventListener('hashchange', () => {
   } else {
     currentAlbumIndex = pos.albumIndex;
     currentPhotoIndex = pos.photoIndex;
-    render();
+    render({ immediate: true });
   }
 });
 
