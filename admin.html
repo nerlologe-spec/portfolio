@@ -863,4 +863,1029 @@
       <div class="topbar-actions">
         <a href="./" target="_blank" rel="noopener noreferrer"><button type="button">Открыть сайт</button></a>
         <button type="button" id="thumbs-btn" class="btn-accent" hidden>Обновить превью (WebP + размеры)</button>
-        <button type="button" id="reload-btn">Обновить из GitHub</button
+        <button type="button" id="reload-btn">Обновить из GitHub</button>
+        <button type="button" id="publish-btn" class="btn-primary" disabled>Опубликовать</button>
+        <button type="button" id="logout-btn">Выйти</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <div class="mode-switcher" role="tablist">
+        <button type="button" id="tab-portfolio" class="mode-tab is-active" role="tab" aria-selected="true">Альбомы и кадры</button>
+        <button type="button" id="tab-info" class="mode-tab" role="tab" aria-selected="false">Information</button>
+      </div>
+
+      <!-- Вкладка 1: Альбомы и фотографии -->
+      <div id="portfolio-pane" class="pane">
+        <section class="albums-section">
+          <div id="albums-tabs" class="albums-tabs"></div>
+
+          <div id="album-controls" class="album-controls">
+            <div class="field album-name-field">
+              <label for="album-title-input">Название альбома (курсор + заголовок серии + URL)</label>
+              <input id="album-title-input" type="text" placeholder="Например: Obverse">
+              <div class="album-link-row">
+                <span>Прямая ссылка:</span>
+                <span id="album-link-code" class="album-link-code"></span>
+                <button type="button" id="album-copy-link-btn" class="btn-xs">Копировать</button>
+              </div>
+            </div>
+            <div class="album-btn-group">
+              <button type="button" id="album-left-btn" title="Сдвинуть альбом раньше">← Альбом</button>
+              <button type="button" id="album-right-btn" title="Сдвинуть альбом позже">Альбом →</button>
+              <button type="button" id="album-delete-btn" class="btn-danger">Удалить альбом</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="preview-section">
+          <div class="stage-mock">
+            <div id="mock-cursor" class="stage-mock-cursor"></div>
+            <div class="stage-mock-area">
+              <div id="mock-spread" class="stage-mock-spread" hidden>
+                <img id="mock-img-1" alt="">
+                <img id="mock-img-2" alt="" hidden>
+              </div>
+              <span id="mock-empty" class="stage-mock-empty">Выбери кадр ниже</span>
+            </div>
+            <div class="stage-mock-nav">Catalog — Information</div>
+          </div>
+
+          <div class="inspector">
+            <div id="inspector-title" class="inspector-title">Настройка выбранного экрана</div>
+
+            <div class="field">
+              <label for="insp-album-select">Перенести в альбом</label>
+              <select id="insp-album-select"></select>
+            </div>
+
+            <div class="field">
+              <label for="insp-scale">Масштаб относительно страницы</label>
+              <div class="scale-row">
+                <input id="insp-scale" type="range" min="35" max="100" step="5" value="100">
+                <span id="insp-scale-val" class="scale-val">100%</span>
+              </div>
+              <div class="preset-row">
+                <button type="button" class="preset-btn" data-scale="50">50%</button>
+                <button type="button" class="preset-btn" data-scale="65">65%</button>
+                <button type="button" class="preset-btn" data-scale="80">80%</button>
+                <button type="button" class="preset-btn" data-scale="90">90%</button>
+                <button type="button" class="preset-btn" data-scale="100">100%</button>
+              </div>
+            </div>
+
+            <div id="insp-gap-field" class="field" hidden>
+              <label for="insp-gap">Зазор между фото в диптихе</label>
+              <div class="scale-row">
+                <input id="insp-gap" type="range" min="0" max="80" step="2" value="24">
+                <span id="insp-gap-val" class="scale-val">24px</span>
+              </div>
+              <div class="preset-row">
+                <button type="button" class="preset-btn" data-gap="0">0px</button>
+                <button type="button" class="preset-btn" data-gap="12">12px</button>
+                <button type="button" class="preset-btn" data-gap="24">24px</button>
+                <button type="button" class="preset-btn" data-gap="40">40px</button>
+                <button type="button" class="preset-btn" data-gap="60">60px</button>
+              </div>
+            </div>
+
+            <div class="action-stack">
+              <button type="button" id="diptych-merge-btn" class="btn-xs">Объединить со следующим в диптих</button>
+              <button type="button" id="diptych-add-right-btn" class="btn-xs">+ Правое фото (диптих)</button>
+              <button type="button" id="diptych-swap-btn" class="btn-xs" hidden>Поменять местами ⇄</button>
+              <button type="button" id="diptych-split-btn" class="btn-xs" hidden>Разделить на 2 кадра</button>
+              <input id="diptych-file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+            </div>
+
+            <div class="action-stack">
+              <button type="button" id="og-cover-btn" class="btn-xs">Сделать обложкой ссылки (OG)</button>
+              <span id="og-badge" class="og-badge" hidden>og-cover.jpg готов к публикации</span>
+            </div>
+
+            <div id="insp-meta" class="meta-info"></div>
+          </div>
+        </section>
+
+        <section class="upload-section">
+          <div class="upload-options">
+            <label class="checkbox-row">
+              <input id="passthrough-jpeg" type="checkbox">
+              Загружать готовый JPEG без пережатия (1-в-1)
+            </label>
+            <span class="upload-note">Превью 320px (WebP) для Catalog и LQIP создаётся автоматически.</span>
+          </div>
+
+          <div id="dropzone" class="dropzone" role="button" tabindex="0">
+            <strong id="dropzone-title">Добавить фотографии в текущий альбом</strong>
+            <span id="dropzone-hint">Перетащи сюда или кликни. Основной кадр: JPEG (2560px, 93%) · превью: WebP 320px.</span>
+            <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          </div>
+        </section>
+
+        <section id="cards-grid" class="cards-grid"></section>
+      </div>
+
+      <!-- Вкладка 2: Редактор Information -->
+      <div id="info-pane" class="pane" hidden>
+        <section class="info-editor-grid">
+          <div class="info-form-card">
+            <div class="inspector-title">Содержимое вкладки Information</div>
+
+            <div class="field">
+              <label for="info-bio-input">Основной текст (биография)</label>
+              <textarea id="info-bio-input" rows="4" placeholder="Короткое описание..."></textarea>
+            </div>
+
+            <div class="info-subblock">
+              <div class="field">
+                <label for="info-contact-label">Колонка 1 — заголовок</label>
+                <input id="info-contact-label" type="text" placeholder="Связь">
+              </div>
+              <div id="info-contacts-list" class="links-list"></div>
+              <div>
+                <button type="button" id="add-contact-btn" class="btn-xs">+ Добавить ссылку</button>
+              </div>
+            </div>
+
+            <div class="info-subblock">
+              <div class="field">
+                <label for="info-profiles-label">Колонка 2 — заголовок</label>
+                <input id="info-profiles-label" type="text" placeholder="Профили">
+              </div>
+              <div id="info-profiles-list" class="links-list"></div>
+              <div>
+                <button type="button" id="add-profile-btn" class="btn-xs">+ Добавить ссылку</button>
+              </div>
+            </div>
+
+            <div class="info-subblock">
+              <div class="field">
+                <label for="info-inquiries-label">Нижний блок — заголовок</label>
+                <input id="info-inquiries-label" type="text" placeholder="Сотрудничество">
+              </div>
+              <div class="field">
+                <label for="info-inquiries-text">Текст (оставь пустым, чтобы скрыть блок)</label>
+                <textarea id="info-inquiries-text" rows="3" placeholder="Открыт к съёмкам..."></textarea>
+              </div>
+            </div>
+
+            <div class="info-subblock">
+              <div class="field">
+                <label for="info-copy-name">Подпись копирайта (после © года)</label>
+                <input id="info-copy-name" type="text" placeholder="Давид Рублёв">
+              </div>
+              <span class="info-hint">Сохраняется в photos.json по кнопке «Опубликовать». Мета-теги превью для Telegram (og:description) остаются в index.html.</span>
+            </div>
+          </div>
+
+          <div class="info-preview-card">
+            <div class="inspector-title">Предпросмотр</div>
+            <div id="info-preview-stage" class="info-preview-stage"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'portfolio_gh_admin_v1';
+    const SITE_ORIGIN = 'https://davidrublev.ru';
+    const MAIN_MAX_EDGE = 2560;
+    const MAIN_QUALITY = 0.93;
+    const MAIN_MIME = 'image/jpeg';
+    const THUMB_MAX_EDGE = 320;
+    const THUMB_QUALITY = 0.76;
+    const PASSTHROUGH_WARN_BYTES = 4 * 1024 * 1024;
+    const PASSTHROUGH_WARN_EDGE = 3600;
+    const UPLOAD_CONCURRENCY = 4;
+
+    const SUPPORTS_WEBP = (() => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 2;
+        c.height = 2;
+        return c.toDataURL('image/webp').startsWith('data:image/webp');
+      } catch (_) {
+        return false;
+      }
+    })();
+
+    const THUMB_MIME = SUPPORTS_WEBP ? 'image/webp' : 'image/jpeg';
+    const THUMB_EXT = SUPPORTS_WEBP ? 'webp' : 'jpg';
+
+    const DEFAULT_INFO = {
+      bio: 'Фотограф-самоучка из деревни Парма. Я вырос там, где много тишины и мало лишнего — это до сих пор остаётся в моих портретах и сериях.',
+      contactLabel: 'Связь',
+      contacts: [
+        { label: 'Telegram', url: 'https://t.me/davidrublevphoto?text=Здравствуйте,%20хочу%20узнать%20про%20съёмку' }
+      ],
+      profilesLabel: 'Профили',
+      profiles: [
+        { label: 'Instagram', url: 'https://instagram.com/davidrublevphoto' }
+      ],
+      inquiriesLabel: 'Сотрудничество',
+      inquiriesText: 'Открыт к портретным, редакционным и коммерческим съёмкам. Авторские отпечатки — по запросу.',
+      copyrightName: 'Давид Рублёв'
+    };
+
+    function cloneDefaultInfo() {
+      return {
+        bio: DEFAULT_INFO.bio,
+        contactLabel: DEFAULT_INFO.contactLabel,
+        contacts: DEFAULT_INFO.contacts.map((c) => ({ ...c })),
+        profilesLabel: DEFAULT_INFO.profilesLabel,
+        profiles: DEFAULT_INFO.profiles.map((p) => ({ ...p })),
+        inquiriesLabel: DEFAULT_INFO.inquiriesLabel,
+        inquiriesText: DEFAULT_INFO.inquiriesText,
+        copyrightName: DEFAULT_INFO.copyrightName
+      };
+    }
+
+    let config = null; // { owner, repo, branch, token }
+    let currentCommitSha = '';
+    let albums = [];
+    let infoData = cloneDefaultInfo();
+    let deletedSrcs = new Set();
+    let localObjectUrls = new Set();
+    let pendingOgBase64 = null;
+    let selectedAlbumIndex = 0;
+    let selectedSlideIndex = -1;
+    let isDirty = false;
+    let isPublishing = false;
+    let isBuildingThumbs = false;
+    let dragIndex = -1;
+    let fileSeq = 0;
+
+    const loginView = document.getElementById('login-view');
+    const loginForm = document.getElementById('login-form');
+    const loginBtn = document.getElementById('login-btn');
+    const loginStatus = document.getElementById('login-status');
+    const ghOwnerInput = document.getElementById('gh-owner');
+    const ghRepoInput = document.getElementById('gh-repo');
+    const ghBranchInput = document.getElementById('gh-branch');
+    const ghTokenInput = document.getElementById('gh-token');
+    const ghRememberInput = document.getElementById('gh-remember');
+
+    const appView = document.getElementById('app-view');
+    const repoBadge = document.getElementById('repo-badge');
+    const dirtyBadge = document.getElementById('dirty-badge');
+    const appStatus = document.getElementById('app-status');
+    const thumbsBtn = document.getElementById('thumbs-btn');
+    const reloadBtn = document.getElementById('reload-btn');
+    const publishBtn = document.getElementById('publish-btn');
+    const logoutBtn = document.getElementById('logout-btn');
+
+    const tabPortfolio = document.getElementById('tab-portfolio');
+    const tabInfo = document.getElementById('tab-info');
+    const portfolioPane = document.getElementById('portfolio-pane');
+    const infoPane = document.getElementById('info-pane');
+
+    const infoBioInput = document.getElementById('info-bio-input');
+    const infoContactLabelInput = document.getElementById('info-contact-label');
+    const infoContactsList = document.getElementById('info-contacts-list');
+    const addContactBtn = document.getElementById('add-contact-btn');
+    const infoProfilesLabelInput = document.getElementById('info-profiles-label');
+    const infoProfilesList = document.getElementById('info-profiles-list');
+    const addProfileBtn = document.getElementById('add-profile-btn');
+    const infoInquiriesLabelInput = document.getElementById('info-inquiries-label');
+    const infoInquiriesTextInput = document.getElementById('info-inquiries-text');
+    const infoCopyNameInput = document.getElementById('info-copy-name');
+    const infoPreviewStage = document.getElementById('info-preview-stage');
+
+    const albumsTabs = document.getElementById('albums-tabs');
+    const albumControls = document.getElementById('album-controls');
+    const albumTitleInput = document.getElementById('album-title-input');
+    const albumLinkCode = document.getElementById('album-link-code');
+    const albumCopyLinkBtn = document.getElementById('album-copy-link-btn');
+    const albumLeftBtn = document.getElementById('album-left-btn');
+    const albumRightBtn = document.getElementById('album-right-btn');
+    const albumDeleteBtn = document.getElementById('album-delete-btn');
+
+    const mockSpread = document.getElementById('mock-spread');
+    const mockImg1 = document.getElementById('mock-img-1');
+    const mockImg2 = document.getElementById('mock-img-2');
+    const mockEmpty = document.getElementById('mock-empty');
+    const mockCursor = document.getElementById('mock-cursor');
+    const inspectorTitle = document.getElementById('inspector-title');
+    const inspAlbumSelect = document.getElementById('insp-album-select');
+    const inspScale = document.getElementById('insp-scale');
+    const inspScaleVal = document.getElementById('insp-scale-val');
+    const inspGapField = document.getElementById('insp-gap-field');
+    const inspGap = document.getElementById('insp-gap');
+    const inspGapVal = document.getElementById('insp-gap-val');
+    const diptychMergeBtn = document.getElementById('diptych-merge-btn');
+    const diptychAddRightBtn = document.getElementById('diptych-add-right-btn');
+    const diptychSwapBtn = document.getElementById('diptych-swap-btn');
+    const diptychSplitBtn = document.getElementById('diptych-split-btn');
+    const diptychFileInput = document.getElementById('diptych-file-input');
+    const ogCoverBtn = document.getElementById('og-cover-btn');
+    const ogBadge = document.getElementById('og-badge');
+    const inspMeta = document.getElementById('insp-meta');
+
+    const passthroughCheckbox = document.getElementById('passthrough-jpeg');
+    const dropzone = document.getElementById('dropzone');
+    const dropzoneTitle = document.getElementById('dropzone-title');
+    const dropzoneHint = document.getElementById('dropzone-hint');
+    const fileInput = document.getElementById('file-input');
+    const cardsGrid = document.getElementById('cards-grid');
+
+    const CYRILLIC_MAP = {
+      а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z',
+      и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r',
+      с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch',
+      ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya'
+    };
+
+    function trackObjectUrl(url) {
+      if (url && url.startsWith('blob:')) localObjectUrls.add(url);
+      return url;
+    }
+
+    function revokeAllLocalUrls() {
+      localObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+      localObjectUrls.clear();
+    }
+
+    function slugify(text, fallback = 'album') {
+      const raw = String(text || '')
+        .trim()
+        .toLowerCase()
+        .split('')
+        .map((ch) => (ch in CYRILLIC_MAP ? CYRILLIC_MAP[ch] : ch))
+        .join('')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+      return raw || fallback;
+    }
+
+    function computeAlbumSlugs() {
+      const used = new Set();
+      return albums.map((alb, idx) => {
+        const base = slugify(alb.title, `album-${idx + 1}`);
+        let slug = base;
+        let n = 2;
+        while (used.has(slug)) {
+          slug = `${base}-${n++}`;
+        }
+        used.add(slug);
+        return slug;
+      });
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function generateImagePaths() {
+      const id = `p-${Date.now()}-${(++fileSeq).toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      return {
+        src: `images/${id}.jpg`,
+        thumb: `images/thumbs/${id}.${THUMB_EXT}`
+      };
+    }
+
+    function generateThumbPath() {
+      const id = `t-${Date.now()}-${(++fileSeq).toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      return `images/thumbs/${id}.${THUMB_EXT}`;
+    }
+
+    function formatNum(n) {
+      return String(n);
+    }
+
+    function clampScale(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(100, Math.max(35, Math.round(n))) : 100;
+    }
+
+    function clampGap(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(80, Math.max(0, Math.round(n))) : 24;
+    }
+
+    function positiveInt(v) {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    }
+
+    function normalizeLinkUrl(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/^javascript:/i.test(s)) return '';
+      if (/^(https?:|mailto:|tel:)/i.test(s)) return s;
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return `mailto:${s}`;
+      return `https://${s}`;
+    }
+
+    function decodeBase64Utf8(base64) {
+      const binary = atob(base64.replace(/\s/g, ''));
+      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+
+    function arrayBufferToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(binary);
+    }
+
+    function encodePath(p) {
+      return p.split('/').map(encodeURIComponent).join('/');
+    }
+
+    function setStatus(el, text, type = '') {
+      el.textContent = text;
+      el.className = 'status-line' + (type ? ` is-${type}` : '');
+    }
+
+    function markDirty(flag = true) {
+      isDirty = flag;
+      dirtyBadge.hidden = !isDirty;
+      publishBtn.disabled = !isDirty || isPublishing || isBuildingThumbs;
+    }
+
+    function setActiveTab(tab) {
+      const isInfo = tab === 'info';
+      tabPortfolio.classList.toggle('is-active', !isInfo);
+      tabPortfolio.setAttribute('aria-selected', String(!isInfo));
+      tabInfo.classList.toggle('is-active', isInfo);
+      tabInfo.setAttribute('aria-selected', String(isInfo));
+      portfolioPane.hidden = isInfo;
+      infoPane.hidden = !isInfo;
+    }
+
+    tabPortfolio.addEventListener('click', () => setActiveTab('portfolio'));
+    tabInfo.addEventListener('click', () => setActiveTab('info'));
+
+    /* ===== Вкладка Information ===== */
+    function normalizeLoadedInfo(raw) {
+      if (!raw || typeof raw !== 'object') return cloneDefaultInfo();
+      const mapLinks = (arr) =>
+        (Array.isArray(arr) ? arr : [])
+          .filter((item) => item && (typeof item.label === 'string' || typeof item.url === 'string'))
+          .map((item) => ({
+            label: typeof item.label === 'string' ? item.label : '',
+            url: typeof item.url === 'string' ? item.url : ''
+          }));
+
+      return {
+        bio: typeof raw.bio === 'string' ? raw.bio : '',
+        contactLabel: typeof raw.contactLabel === 'string' ? raw.contactLabel : '',
+        contacts: mapLinks(raw.contacts),
+        profilesLabel: typeof raw.profilesLabel === 'string' ? raw.profilesLabel : '',
+        profiles: mapLinks(raw.profiles),
+        inquiriesLabel: typeof raw.inquiriesLabel === 'string' ? raw.inquiriesLabel : '',
+        inquiriesText: typeof raw.inquiriesText === 'string' ? raw.inquiriesText : '',
+        copyrightName: typeof raw.copyrightName === 'string' ? raw.copyrightName : ''
+      };
+    }
+
+    function sanitizeInfoForSave(src) {
+      const cleanLinks = (arr) =>
+        (Array.isArray(arr) ? arr : [])
+          .map((item) => ({
+            label: String(item.label || '').trim(),
+            url: normalizeLinkUrl(item.url)
+          }))
+          .filter((item) => item.label && item.url);
+
+      return {
+        bio: String(src.bio || '').trim(),
+        contactLabel: String(src.contactLabel || '').trim(),
+        contacts: cleanLinks(src.contacts),
+        profilesLabel: String(src.profilesLabel || '').trim(),
+        profiles: cleanLinks(src.profiles),
+        inquiriesLabel: String(src.inquiriesLabel || '').trim(),
+        inquiriesText: String(src.inquiriesText || '').trim(),
+        copyrightName: String(src.copyrightName || '').trim()
+      };
+    }
+
+    function renderLinksList(container, listKey) {
+      container.innerHTML = '';
+      const list = infoData[listKey];
+
+      list.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'link-row';
+
+        const labelInp = document.createElement('input');
+        labelInp.type = 'text';
+        labelInp.placeholder = 'Название (напр. Telegram)';
+        labelInp.value = item.label;
+        labelInp.addEventListener('input', (e) => {
+          item.label = e.target.value;
+          markDirty(true);
+          renderInfoPreview();
+        });
+
+        const urlInp = document.createElement('input');
+        urlInp.type = 'text';
+        urlInp.placeholder = 'https://... или email';
+        urlInp.value = item.url;
+        urlInp.addEventListener('input', (e) => {
+          item.url = e.target.value;
+          markDirty(true);
+          renderInfoPreview();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-xs btn-danger';
+        delBtn.textContent = '×';
+        delBtn.title = 'Удалить ссылку';
+        delBtn.addEventListener('click', () => {
+          list.splice(idx, 1);
+          markDirty(true);
+          renderLinksList(container, listKey);
+          renderInfoPreview();
+        });
+
+        row.append(labelInp, urlInp, delBtn);
+        container.appendChild(row);
+      });
+    }
+
+    function renderInfoPreview() {
+      infoPreviewStage.innerHTML = '';
+      const clean = sanitizeInfoForSave(infoData);
+
+      if (clean.bio) {
+        const p = document.createElement('p');
+        p.className = 'info-preview-bio';
+        p.textContent = clean.bio;
+        infoPreviewStage.appendChild(p);
+      }
+
+      if (clean.contacts.length || clean.profiles.length) {
+        const cols = document.createElement('div');
+        cols.className = 'info-preview-cols';
+
+        const appendCol = (heading, items) => {
+          if (!items.length) return;
+          const block = document.createElement('div');
+          if (heading) {
+            const lbl = document.createElement('div');
+            lbl.className = 'info-preview-label';
+            lbl.textContent = heading;
+            block.appendChild(lbl);
+          }
+          items.forEach((it) => {
+            const p = document.createElement('p');
+            const a = document.createElement('a');
+            a.href = it.url;
+            a.textContent = it.label;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            p.appendChild(a);
+            block.appendChild(p);
+          });
+          cols.appendChild(block);
+        };
+
+        appendCol(clean.contactLabel, clean.contacts);
+        appendCol(clean.profilesLabel, clean.profiles);
+        infoPreviewStage.appendChild(cols);
+      }
+
+      if (clean.inquiriesText) {
+        const block = document.createElement('div');
+        if (clean.inquiriesLabel) {
+          const lbl = document.createElement('div');
+          lbl.className = 'info-preview-label';
+          lbl.textContent = clean.inquiriesLabel;
+          block.appendChild(lbl);
+        }
+        const p = document.createElement('p');
+        p.className = 'info-preview-text';
+        p.textContent = clean.inquiriesText;
+        block.appendChild(p);
+        infoPreviewStage.appendChild(block);
+      }
+
+      if (clean.copyrightName) {
+        const copy = document.createElement('div');
+        copy.className = 'info-preview-copy';
+        copy.textContent = `© ${new Date().getFullYear()} ${clean.copyrightName}`;
+        infoPreviewStage.appendChild(copy);
+      }
+
+      if (!infoPreviewStage.childNodes.length) {
+        const empty = document.createElement('span');
+        empty.className = 'stage-mock-empty';
+        empty.textContent = 'Все поля пусты';
+        infoPreviewStage.appendChild(empty);
+      }
+    }
+
+    function syncInfoFormFromState() {
+      infoBioInput.value = infoData.bio;
+      infoContactLabelInput.value = infoData.contactLabel;
+      infoProfilesLabelInput.value = infoData.profilesLabel;
+      infoInquiriesLabelInput.value = infoData.inquiriesLabel;
+      infoInquiriesTextInput.value = infoData.inquiriesText;
+      infoCopyNameInput.value = infoData.copyrightName;
+      renderLinksList(infoContactsList, 'contacts');
+      renderLinksList(infoProfilesList, 'profiles');
+      renderInfoPreview();
+    }
+
+    [
+      [infoBioInput, 'bio'],
+      [infoContactLabelInput, 'contactLabel'],
+      [infoProfilesLabelInput, 'profilesLabel'],
+      [infoInquiriesLabelInput, 'inquiriesLabel'],
+      [infoInquiriesTextInput, 'inquiriesText'],
+      [infoCopyNameInput, 'copyrightName']
+    ].forEach(([el, key]) => {
+      el.addEventListener('input', (e) => {
+        infoData[key] = e.target.value;
+        markDirty(true);
+        renderInfoPreview();
+      });
+    });
+
+    addContactBtn.addEventListener('click', () => {
+      infoData.contacts.push({ label: '', url: '' });
+      markDirty(true);
+      renderLinksList(infoContactsList, 'contacts');
+      const last = infoContactsList.lastElementChild;
+      if (last) last.querySelector('input').focus();
+    });
+
+    addProfileBtn.addEventListener('click', () => {
+      infoData.profiles.push({ label: '', url: '' });
+      markDirty(true);
+      renderLinksList(infoProfilesList, 'profiles');
+      const last = infoProfilesList.lastElementChild;
+      if (last) last.querySelector('input').focus();
+    });
+
+    /* ===== Альбомы и медиа ===== */
+    function getCurrentAlbum() {
+      return albums[selectedAlbumIndex] || null;
+    }
+
+    function getCurrentSlide() {
+      const alb = getCurrentAlbum();
+      return alb && alb.slides[selectedSlideIndex] ? alb.slides[selectedSlideIndex] : null;
+    }
+
+    function getPreviewCursorLabel(album, slideIndex) {
+      if (!album || !album.slides[slideIndex]) return '0/0';
+      const num = `${formatNum(slideIndex + 1)}/${formatNum(album.slides.length)}`;
+      const name = album.title.trim();
+      return name ? `${name} - ${num}` : num;
+    }
+
+    /* Нуждается ли кадр в обновлении превью (нет превью, нет w/h, или старый .jpg thumb при поддержке WebP) */
+    function needsThumbUpgrade(imgObj) {
+      if (!imgObj || imgObj.pendingBase64 || imgObj.thumbPendingBase64) return false;
+      const missingThumb = !imgObj.thumb;
+      const missingDims = !(imgObj.w > 0 && imgObj.h > 0);
+      const oldJpgThumb = SUPPORTS_WEBP && imgObj.thumb && !/\.webp$/i.test(imgObj.thumb);
+      return missingThumb || missingDims || oldJpgThumb;
+    }
+
+    function updateThumbsButton() {
+      const count = albums
+        .flatMap((a) => a.slides)
+        .flatMap((s) => s.images)
+        .filter(needsThumbUpgrade).length;
+
+      thumbsBtn.hidden = count === 0;
+      thumbsBtn.disabled = isPublishing || isBuildingThumbs;
+      if (count > 0) {
+        thumbsBtn.textContent = `Обновить превью в WebP (${count})`;
+      }
+    }
+
+    function updateDropzoneHint() {
+      const thumbLabel = SUPPORTS_WEBP ? 'WebP 320px' : 'JPEG 320px';
+      if (passthroughCheckbox.checked) {
+        dropzoneHint.textContent = `Перетащи сюда или кликни. Готовые .jpg загрузятся 1-в-1 без пережатия; превью ${thumbLabel} создастся автоматически.`;
+      } else {
+        dropzoneHint.textContent = `Перетащи сюда или кликни. Основной кадр: JPEG (2560px, 93%) · превью для Catalog/LQIP: ${thumbLabel}.`;
+      }
+    }
+
+    async function ghApi(endpoint, options = {}) {
+      const url = `https://api.github.com/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}${endpoint}`;
+      const res = await fetch(url, {
+        ...options,
+        headers: {
+          'Authorization': `Bearer ${config.token}`,
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+          ...(options.headers || {})
+        }
+      });
+
+      if (!res.ok) {
+        let msg = `GitHub API ${res.status}`;
+        try {
+          const data = await res.json();
+          if (data && data.message) msg = `${res.status}: ${data.message}`;
+        } catch (_) {}
+        const err = new Error(msg);
+        err.status = res.status;
+        throw err;
+      }
+
+      return res.json();
+    }
+
+    function rawGithubUrl(path) {
+      if (!currentCommitSha) return path;
+      return `https://raw.githubusercontent.com/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/${currentCommitSha}/${encodePath(path)}`;
+    }
+
+    function getImagePreviewSrc(imgObj) {
+      if (imgObj.previewUrl) return imgObj.previewUrl;
+      return rawGithubUrl(imgObj.src);
+    }
+
+    function getThumbPreviewSrc(imgObj) {
+      if (imgObj.thumbPreviewUrl) return imgObj.thumbPreviewUrl;
+      if (imgObj.previewUrl) return imgObj.previewUrl;
+      if (imgObj.thumb) return rawGithubUrl(imgObj.thumb);
+      return rawGithubUrl(imgObj.src);
+    }
+
+    function normalizeLoadedJson(parsed) {
+      const mapSlides = (arr) =>
+        (Array.isArray(arr) ? arr : [])
+          .filter((x) => x && typeof x.src === 'string' && x.src.trim())
+          .map((x) => {
+            const src = x.src.trim();
+            const thumb = typeof x.thumb === 'string' && x.thumb.trim() ? x.thumb.trim() : '';
+            const src2 = typeof x.src2 === 'string' && x.src2.trim() ? x.src2.trim() : '';
+            const thumb2 = typeof x.thumb2 === 'string' && x.thumb2.trim() ? x.thumb2.trim() : '';
+            const isDiptych = (x.type === 'diptych' || Boolean(src2)) && Boolean(src2);
+            const images = isDiptych
+              ? [
+                  { src, thumb, w: positiveInt(x.w), h: positiveInt(x.h) },
+                  { src: src2, thumb: thumb2, w: positiveInt(x.w2), h: positiveInt(x.h2) }
+                ]
+              : [{ src, thumb, w: positiveInt(x.w), h: positiveInt(x.h) }];
+            return {
+              id: uid('sl'),
+              type: isDiptych ? 'diptych' : 'single',
+              scale: clampScale(x.scale),
+              gap: clampGap(x.gap),
+              images
+            };
+          });
+
+      if (Array.isArray(parsed)) {
+        return [{ id: uid('alb'), title: '', slides: mapSlides(parsed) }];
+      }
+
+      if (parsed && Array.isArray(parsed.albums) && parsed.albums.length) {
+        return parsed.albums.map((alb) => ({
+          id: typeof alb.id === 'string' && alb.id ? alb.id : uid('alb'),
+          title: typeof alb.title === 'string' ? alb.title : '',
+          slides: mapSlides(alb.photos)
+        }));
+      }
+
+      return [{ id: uid('alb'), title: 'Album 1', slides: [] }];
+    }
+
+    async function loadFromGitHub() {
+      setStatus(appStatus, 'Загрузка данных из GitHub...');
+      reloadBtn.disabled = true;
+
+      try {
+        const refData = await ghApi(`/git/ref/heads/${encodeURIComponent(config.branch)}`);
+        currentCommitSha = refData.object.sha;
+
+        let loadedAlbums = [{ id: uid('alb'), title: 'Album 1', slides: [] }];
+        let loadedInfo = cloneDefaultInfo();
+        try {
+          const fileData = await ghApi(`/contents/photos.json?ref=${encodeURIComponent(config.branch)}`);
+          const jsonText = decodeBase64Utf8(fileData.content);
+          const parsed = JSON.parse(jsonText);
+          loadedAlbums = normalizeLoadedJson(parsed);
+          if (parsed && !Array.isArray(parsed) && parsed.info) {
+            loadedInfo = normalizeLoadedInfo(parsed.info);
+          }
+        } catch (err) {
+          if (err.status !== 404) throw err;
+          setStatus(appStatus, 'photos.json не найден — будет создан при публикации.');
+        }
+
+        revokeAllLocalUrls();
+        albums = loadedAlbums;
+        infoData = loadedInfo;
+        deletedSrcs = new Set();
+        pendingOgBase64 = null;
+        ogBadge.hidden = true;
+        selectedAlbumIndex = 0;
+        selectedSlideIndex = albums[0] && albums[0].slides.length ? 0 : -1;
+        markDirty(false);
+        renderAll();
+        syncInfoFormFromState();
+
+        const totalSlides = albums.reduce((sum, a) => sum + a.slides.length, 0);
+        setStatus(appStatus, `Загружено альбомов: ${albums.length}, экранов: ${totalSlides}`, 'ok');
+      } catch (err) {
+        setStatus(appStatus, `Ошибка загрузки: ${err.message}`, 'error');
+        throw err;
+      } finally {
+        reloadBtn.disabled = false;
+      }
+    }
+
+    function canvasToBlob(canvas, mime, quality) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error(`Не удалось закодировать ${mime}`));
+        }, mime, quality);
+      });
+    }
+
+    async function encodeCanvasVariant(img, maxEdge, mime, quality) {
+      const { naturalWidth: w, naturalHeight: h } = img;
+      const ratio = Math.min(1, maxEdge / Math.max(w, h));
+      const targetW = Math.max(1, Math.round(w * ratio));
+      const targetH = Math.max(1, Math.round(h * ratio));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      const blob = await canvasToBlob(canvas, mime, quality);
+      const buffer = await blob.arrayBuffer();
+      const base64 = arrayBufferToBase64(buffer);
+      const previewUrl = trackObjectUrl(URL.createObjectURL(blob));
+      const sizeKb = Math.max(1, Math.round(blob.size / 1024));
+
+      return { previewUrl, base64, width: targetW, height: targetH, sizeKb };
+    }
+
+    function loadImageElementFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+
+        img.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(img);
+        };
+
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error(`Не удалось прочитать файл: ${file.name}`));
+        };
+
+        img.src = objectUrl;
+      });
+    }
+
+    async function processFileToPair(file, keepOriginalJpeg) {
+      const img = await loadImageElementFromFile(file);
+      const thumb = await encodeCanvasVariant(img, THUMB_MAX_EDGE, THUMB_MIME, THUMB_QUALITY);
+      const isJpeg = file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name);
+
+      let usePassthrough = keepOriginalJpeg && isJpeg;
+      if (usePassthrough) {
+        const maxEdge = Math.max(img.naturalWidth, img.naturalHeight);
+        if (file.size > PASSTHROUGH_WARN_BYTES || maxEdge > PASSTHROUGH_WARN_EDGE) {
+          const mb = (file.size / (1024 * 1024)).toFixed(1);
+          const compressInstead = confirm(
+            `Файл «${file.name}» весит ${mb} МБ (${img.naturalWidth}×${img.naturalHeight}). ` +
+            `Для GitHub Pages это слишком тяжело.\n\n` +
+            `Нажми ОК, чтобы сжать до 2560px (JPEG 93%), или Отмена, чтобы загрузить 1-в-1.`
+          );
+          if (compressInstead) usePassthrough = false;
+        }
+      }
+
+      let main;
+      if (usePassthrough) {
+        const buffer = await file.arrayBuffer();
+        const base64 = arrayBufferToBase64(buffer);
+        const previewUrl = trackObjectUrl(URL.createObjectURL(file));
+        main = {
+          previewUrl,
+          base64,
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+          sizeKb: Math.max(1, Math.round(file.size / 1024)),
+          passthrough: true
+        };
+      } else {
+        main = await encodeCanvasVariant(img, MAIN_MAX_EDGE, MAIN_MIME, MAIN_QUALITY);
+        main.passthrough = false;
+      }
+
+      return { main, thumb };
+    }
+
+    function loadCorsImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        if (!src.startsWith('data:') && !src.startsWith('blob:')) {
+          img.crossOrigin = 'anonymous';
+        }
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error(`Не удалось загрузить: ${src}`));
+        img.src = src;
+      });
+    }
+
+    /* Обновление превью в 320px WebP + сохранение w/h без пересжатия основных JPEG */
+    async function upgradeThumbsAndDims() {
+      if (isBuildingThumbs || isPublishing) return;
+
+      const targets = albums
+        .flatMap((a) => a.slides)
+        .flatMap((s) => s.images)
+        .filter(needsThumbUpgrade);
+
+      if (!targets.length) return;
+
+      isBuildingThumbs = true;
+      updateThumbsButton();
+      reloadBtn.disabled = true;
+      publishBtn.disabled = true;
+
+      let done = 0;
+      const errors = [];
+
+      try {
+        for (const im of targets) {
+          setStatus(appStatus, `Сборка WebP-превью (${done + 1}/${targets.length}): ${im.src}...`);
+          try {
+            const imgEl = await loadCorsImage(getImagePreviewSrc(im));
+            const thumb = await encodeCanvasVariant(imgEl, THUMB_MAX_EDGE, THUMB_MIME, THUMB_QUALITY);
+
+            if (im.thumb && !im.thumbPendingBase64) {
+              deletedSrcs.add(im.thumb);
+            }
+
+            im.w = imgEl.naturalWidth;
+            im.h = imgEl.naturalHeight;
+            im.thumb = generateThumbPath();
+            im.thumbPendingBase64 = thumb.base64;
+            im.thumbPreviewUrl = thumb.previewUrl;
+            im.thumbKb = thumb.sizeKb;
+            done++;
+          } catch (err) {
+            errors.push(`${im.src}: ${err.message}`);
+          }
+        }
+
+        if (done > 0) {
+          markDirty(true);
+          renderAll();
+          const errNote = errors.length ? ` Ошибок: ${errors.length} (${errors[0]}).` : '';
+          setStatus(appStatus, `Обновлено превью: ${done} (основные JPEG не тронуты).${errNote} Нажми «Опубликовать».`, errors.length ? 'error' : 'ok');
+        } else {
+          setStatus(appStatus, `Ошибка сборки превью: ${errors[0] || 'не удалось загрузить исходники'}`, 'error');
+        }
+      } finally {
+        isBuildingThumbs = false;
+        reloadBtn.disabled = false;
+        markDirty(isDirty);
+        updateThumbsButton();
+      }
+    }
+
+    async function generateOgCoverFromSelected() {
+      const slide = getCurrentSlide();
+      if (!slide) return;
+
+      ogCoverBtn.disabled = true;
+      setStatus(appStatus, 'Сборка обложки og-cover.jpg (1200×630)...');
+
+      try {
+        const W = 1200;
+        const H = 630;
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        if (slide.type === 'diptych' && slide.images.length === 2) {
+          const [img1, img2] = await Promise.all([
+            loadCorsImage(getImagePreviewSrc(slide.images[0])),
+            loadCorsImage(getImagePreviewSrc(slide.images[1]))
+          ]);
+
+          const padX = 64;
+          const padY = 48;
+          const gap = Math.round(
