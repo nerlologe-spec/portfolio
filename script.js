@@ -838,6 +838,25 @@ function transitionToAlbum(targetAlbumIndex, targetPhotoIndex) {
   }, 340);
 }
 
+function showHeroLocation() {
+  if (!heroLocationEl) return;
+  const album = ALBUMS[currentAlbumIndex];
+  const loc = album && album.location ? album.location : '';
+  if (!loc) {
+    heroLocationEl.classList.remove('is-visible');
+    heroLocationEl.textContent = '';
+    return;
+  }
+  heroLocationEl.textContent = loc;
+  void heroLocationEl.offsetWidth;
+  heroLocationEl.classList.add('is-visible');
+}
+
+function hideHeroLocation() {
+  if (!heroLocationEl) return;
+  heroLocationEl.classList.remove('is-visible');
+}
+
 function step(delta) {
   if (bootPhase !== 'ready' || isGalleryOpen || isInfoOpen || isTransitioning || !ALBUMS.length) return;
 
