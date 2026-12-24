@@ -45,42 +45,65 @@ async function handleMedia(req, queueBg) {
   return netRes;
 }
 
-async function handleShell(fetchUrl, cacheKey, queueBg) {
+async function handleJson(fetchUrl, cacheKey, queueBg) {
   const cache = await caches.open(SHELL_CACHE);
   const cached = await cache.match(cacheKey);
 
-  // Запрос в сеть не обрываем: даже если сработал таймаут, свежий файл обновит кэш в фоне
+  let putTask = Promise.resolve();
   const netPromise = fetch(fetchUrl, { cache: 'no-cache' })
     .then((netRes) => {
-      if (netRes && netRes.ok) {
-        const putTask = cache.put(cacheKey, netRes.clone()).catch(() => {});
-        queueBg(putTask);
-        return { res: netRes, putTask };
+      if (netRes && netRes.ok && !netRes.redirected) {
+        putTask = cache.put(cacheKey, netRes.clone()).catch(() => {});
       }
-      return { res: netRes, putTask: Promise.resolve() };
+      return netRes;
     })
     .catch(() => null);
 
+  queueBg(netPromise.then(() => putTask));
+
   if (!cached) {
-    const net = await netPromise;
-    if (net && net.res) return net.res;
+    const netRes = await netPromise;
+    if (netRes) return netRes;
     throw new Error('Network failed and no cache available');
   }
 
   let timer;
   const timeoutPromise = new Promise((resolve) => {
-    timer = setTimeout(() => resolve(null), NETWORK_TIMEOUT_MS);
+    timer = setTimeout(() => resolve(null), JSON_TIMEOUT_MS);
   });
 
   const winner = await Promise.race([netPromise, timeoutPromise]);
   clearTimeout(timer);
 
-  if (winner && winner.res && winner.res.ok) {
-    return winner.res;
-  }
+  return (winner && winner.ok) ? winner : cached;
+}
 
-  queueBg(netPromise.then((r) => r && r.putTask));
-  return cached;
+async function handleStaticShell(fetchUrl, cacheKey, isNavigate, queueBg) {
+  const cache = await caches.open(SHELL_CACHE);
+  const cached = await cache.match(cacheKey);
+
+  let putTask = Promise.resolve();
+  const netPromise = fetch(fetchUrl, { cache: 'no-cache' })
+    .then((netRes) => {
+      if (netRes && netRes.ok && !netRes.redirected) {
+        putTask = cache.put(cacheKey, netRes.clone()).catch(() => {});
+      }
+      return netRes;
+    })
+    .catch(() => null);
+
+  queueBg(netPromise.then(() => putTask));
+
+  if (cached) return cached;
+
+  const netRes = await netPromise;
+  if (netRes) {
+    if (isNavigate && netRes.redirected) {
+      return Response.redirect(netRes.url, 302);
+    }
+    return netRes;
+  }
+  throw new Error('Network failed and no cache available');
 }
 
 self.addEventListener('fetch', (event) => {
@@ -94,11 +117,13 @@ self.addEventListener('fetch', (event) => {
   if (/(?:^|\/)admin(?:\.html)?(?:\/|$)/i.test(url.pathname)) return;
 
   const isMedia = url.pathname.includes('/images/');
+  const isJson = url.pathname.endsWith('/photos.json');
+  const isNavigate = req.mode === 'navigate';
   const isShell =
-    req.mode === 'navigate' ||
-    /\.(html|css|js|json|svg|png|ico|woff2)$/i.test(url.pathname);
+    isNavigate ||
+    /\.(html|css|js|svg|png|ico|woff2)$/i.test(url.pathname);
 
-  if (!isMedia && !isShell) return;
+  if (!isMedia && !isJson && !isShell) return;
 
   const bgTasks = [];
   let finishBg;
@@ -111,13 +136,20 @@ self.addEventListener('fetch', (event) => {
     bgTasks.push(promise);
   };
 
-  const responsePromise = isMedia
-    ? handleMedia(req, queueBg)
-    : handleShell(url.href, new Request(url.origin + url.pathname), queueBg);
+  const cacheKey = new Request(url.origin + url.pathname);
+  let responsePromise;
+  if (isMedia) {
+    responsePromise = handleMedia(req, queueBg);
+  } else if (isJson) {
+    responsePromise = handleJson(url.href, cacheKey, queueBg);
+  } else {
+    responsePromise = handleStaticShell(url.href, cacheKey, isNavigate, queueBg);
+  }
 
   event.respondWith(
     responsePromise.finally(() => {
       Promise.allSettled(bgTasks).then(finishBg);
     })
   );
+});
 });
