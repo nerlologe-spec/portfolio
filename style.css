@@ -149,7 +149,7 @@ button {
   transition: opacity 0.12s ease !important;
 }
 
-/* Одиночный кадр: width/height 100% + contain, чтобы 320px LQIP и 2560px JPEG совпадали пиксель-в-пиксель */
+/* Одиночный кадр: 100% + contain выравнивает 320px LQIP и 2560px JPEG пиксель-в-пиксель */
 .stage-photo {
   width: 100%;
   height: 100%;
@@ -160,23 +160,23 @@ button {
   object-fit: contain;
   display: block;
   -webkit-user-drag: none;
-  filter: blur(0);
-  transition: filter 0.32s ease;
+  transition: filter 0.28s ease;
 }
 
 .stage-photo.is-lqip {
   filter: blur(6px);
 }
 
-/* Диптих: высота 100%, ширина авто с потолком пополам -> точный зазор даже на LQIP */
+/* Диптих: безопасное поведение в Chrome и iOS Safari без перекоса зазора на LQIP */
 .stage-spread.is-diptych .stage-photo {
+  flex: 0 1 auto;
   width: auto;
   height: 100%;
   max-width: calc((100% - var(--spread-gap, 24px)) / 2);
   max-height: 100%;
 }
 
-/* Минималистичный индикатор загрузки (только если нет даже превью дольше 220мс) */
+/* Минималистичный индикатор загрузки (только при задержке > 220мс без LQIP) */
 .stage-loader {
   position: absolute;
   top: 50%;
@@ -529,27 +529,15 @@ body.is-info-open .mobile-caption {
 }
 
 @keyframes navPopOpen {
-  0% {
-    transform: translateY(0) scale(1);
-  }
-  38% {
-    transform: translateY(-4px) scale(1.1);
-  }
-  100% {
-    transform: translateY(0) scale(1);
-  }
+  0% { transform: translateY(0) scale(1); }
+  38% { transform: translateY(-4px) scale(1.1); }
+  100% { transform: translateY(0) scale(1); }
 }
 
 @keyframes navPopClose {
-  0% {
-    transform: translateY(0) scale(1);
-  }
-  38% {
-    transform: translateY(3px) scale(0.92);
-  }
-  100% {
-    transform: translateY(0) scale(1);
-  }
+  0% { transform: translateY(0) scale(1); }
+  38% { transform: translateY(3px) scale(0.92); }
+  100% { transform: translateY(0) scale(1); }
 }
 
 .nav-btn.is-pop-open {
@@ -641,7 +629,7 @@ body.is-intro .custom-cursor {
   }
 }
 
-/* Планшеты (iPad и др. в портрете и альбоме): подпись сверху, широкие поля, навигация снизу */
+/* Планшеты (iPad и др.): подпись сверху, широкие поля, навигация снизу */
 @media (min-width: 641px) and (min-height: 540px) and (hover: none),
        (min-width: 641px) and (min-height: 540px) and (pointer: coarse) {
   :root {
