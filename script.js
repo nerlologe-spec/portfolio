@@ -732,8 +732,8 @@ function render(options = {}) {
     }
   }
 
-  // 3. Основной 2560px JPEG (с дебаунсом 140мс при быстром листании)
-  const startFullLoad = () => {
+// 3. Основной 2560px JPEG (дебаунс 140мс + до 2 повторов при обрыве сети)
+  const startFullLoad = (attempt = 0) => {
     fullLoadDelayTimer = null;
     if (token !== renderToken) return;
 
@@ -743,21 +743,31 @@ function render(options = {}) {
         return;
       }
 
-      fullFinished = true;
-      hideStageLoader();
-
       const failed = results.find((r) => !r.ok);
       if (failed) {
+        if (attempt < 2) {
+          fullLoadDelayTimer = setTimeout(() => startFullLoad(attempt + 1), 2000);
+          return;
+        }
+
+        fullFinished = true;
+        hideStageLoader();
         if (!visualResolved) {
           stageSpreadEl.hidden = true;
           stageSpreadEl.classList.remove('is-loading');
           errorEl.hidden = false;
           errorEl.textContent = `Не удалось загрузить файл: ${failed.src}`;
           markVisualReady(false);
+        } else {
+          photoEl.classList.remove('is-lqip');
+          photoEl2.classList.remove('is-lqip');
+          schedulePreloads();
         }
         return;
       }
 
+      fullFinished = true;
+      hideStageLoader();
       applySpreadImages(album, item, fullSources, false);
       requestAnimationFrame(() => {
         if (token === renderToken) {
@@ -770,9 +780,9 @@ function render(options = {}) {
   };
 
   if (options.immediate) {
-    startFullLoad();
+    startFullLoad(0);
   } else {
-    fullLoadDelayTimer = setTimeout(startFullLoad, FULL_LOAD_DEBOUNCE_MS);
+    fullLoadDelayTimer = setTimeout(() => startFullLoad(0), FULL_LOAD_DEBOUNCE_MS);
   }
 
   currentVisualReadyPromise = visualReadyPromise;
@@ -1416,8 +1426,6 @@ async function loadPhotos() {
   const pos = parsePositionFromHash(window.location.hash);
   currentAlbumIndex = pos.albumIndex;
   currentPhotoIndex = pos.photoIndex;
-  updateNavButtons();
-  render({ immediate: true });
   updateNavButtons();
   render({ immediate: true });
   queueAllThumbsOnce();
