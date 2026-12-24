@@ -23,7 +23,21 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 
-  <!-- Асинхронная загрузка Arimo: не блокирует запуск script.js и photos.json -->
+  <!-- Ранний старт загрузки photos.json до разбора body и script.js -->
+  <script>
+    if (location.protocol !== 'file:') {
+      window.__PHOTOS_REQ__ = fetch('photos.json', { cache: 'no-cache' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .catch(function (err) {
+          return { __error: err };
+        });
+    }
+  </script>
+
+  <!-- Асинхронная загрузка Arimo: не блокирует запуск сайта -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
