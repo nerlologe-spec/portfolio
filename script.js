@@ -872,10 +872,10 @@ function buildGallery() {
       const isDiptych = photo.type === 'diptych' && Boolean(photo.src2);
       const parts = isDiptych
         ? [
-            { src: photo.thumb || photo.src, w: photo.w, h: photo.h, side: 'left' },
-            { src: photo.thumb2 || photo.src2, w: photo.w2, h: photo.h2, side: 'right' }
+            { src: photo.thumb || photo.src, fallback: photo.src, w: photo.w, h: photo.h, side: 'left' },
+            { src: photo.thumb2 || photo.src2, fallback: photo.src2, w: photo.w2, h: photo.h2, side: 'right' }
           ]
-        : [{ src: photo.thumb || photo.src, w: photo.w, h: photo.h, side: '' }];
+        : [{ src: photo.thumb || photo.src, fallback: photo.src, w: photo.w, h: photo.h, side: '' }];
 
       const spreadKey = isDiptych ? `${albumIndex}-${photoIndex}` : '';
 
@@ -904,6 +904,13 @@ function buildGallery() {
         } else {
           img.addEventListener('load', () => loadedUrls.add(part.src), { once: true });
         }
+
+        img.addEventListener('error', () => {
+          if (part.fallback && img.dataset.fallbackApplied !== '1' && part.src !== part.fallback) {
+            img.dataset.fallbackApplied = '1';
+            img.src = part.fallback;
+          }
+        });
 
         frame.appendChild(img);
         btn.appendChild(frame);
@@ -1411,6 +1418,10 @@ async function loadPhotos() {
   currentPhotoIndex = pos.photoIndex;
   updateNavButtons();
   render({ immediate: true });
+  updateNavButtons();
+  render({ immediate: true });
+  queueAllThumbsOnce();
+  drainQueues();
 
   if (introMinElapsed && !introExitScheduled) {
     triggerIntroExit();
