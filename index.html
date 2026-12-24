@@ -21,10 +21,13 @@
   <meta name="twitter:image" content="https://davidrublev.ru/og-cover.jpg">
 
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Асинхронная загрузка Arimo: не блокирует запуск script.js и photos.json -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600&display=swap"></noscript>
 </head>
 <body class="is-intro">
   <div id="intro" class="intro" aria-hidden="true">
@@ -37,8 +40,8 @@
   <main class="stage" id="stage">
     <div class="stage-frame" id="stage-frame">
       <div class="stage-spread" id="stage-spread">
-        <img id="photo" class="stage-photo" src="" alt="" decoding="async">
-        <img id="photo-2" class="stage-photo stage-photo-second" src="" alt="" decoding="async" hidden>
+        <img id="photo" class="stage-photo" alt="" decoding="async" hidden>
+        <img id="photo-2" class="stage-photo stage-photo-second" alt="" decoding="async" hidden>
       </div>
       <div id="stage-loader" class="stage-loader" hidden aria-hidden="true"></div>
       <div id="photo-error" class="photo-error" hidden></div>
@@ -55,7 +58,7 @@
   <section id="info-overlay" class="info-overlay" aria-label="Information" hidden>
     <div id="info-panel" class="info-panel">
       <p class="info-bio">
-        Давид Рублёв — фотограф-самоучка из далёкой деревни Парма. Я вырос там, где много тишины и мало лишнего — это до сих пор остаётся в моих портретах и сериях.
+        Фотограф-самоучка из деревни Парма. Я вырос там, где много тишины и мало лишнего — это до сих пор остаётся в моих портретах и сериях.
       </p>
 
       <div class="info-grid">
