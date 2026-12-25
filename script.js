@@ -675,25 +675,47 @@ function render(options = {}) {
   return visualReadyPromise;
 }
 
-/* Локация под заголовком альбома в фазе hero */
-function showHeroLocation() {
+let hasActiveHeroLocation = false;
+
+function setHeroLocationFrame(x, y, scale, opacity) {
+  if (!heroLocationEl) return;
+  const offsetY = HERO_LOC_OFFSET_Y * scale;
+  heroLocationEl.style.transform = `translate3d(${x}px, ${y + offsetY}px, 0) translate(-50%, 0) scale(${scale})`;
+  heroLocationEl.style.opacity = String(opacity);
+}
+
+function showHeroLocation(instant = false) {
   if (!heroLocationEl) return;
   const album = ALBUMS[currentAlbumIndex];
   const loc = album && album.location ? album.location : '';
   if (!loc) {
-    heroLocationEl.classList.remove('is-visible');
-    heroLocationEl.textContent = '';
+    hideHeroLocation();
     return;
   }
+  hasActiveHeroLocation = true;
   heroLocationEl.textContent = loc;
-  void heroLocationEl.offsetWidth;
-  heroLocationEl.classList.add('is-visible');
+  const center = getStageCenter();
+
+  if (instant) {
+    heroLocationEl.classList.add('is-morphing');
+    setHeroLocationFrame(center.x, center.y, 1, 1);
+    void heroLocationEl.offsetWidth;
+    heroLocationEl.classList.remove('is-morphing');
+  } else {
+    heroLocationEl.classList.add('is-morphing');
+    setHeroLocationFrame(center.x, center.y, 1, 0);
+    void heroLocationEl.offsetWidth;
+    heroLocationEl.classList.remove('is-morphing');
+    heroLocationEl.style.opacity = '1';
+  }
 }
 
 function hideHeroLocation() {
-  if (heroLocationEl) heroLocationEl.classList.remove('is-visible');
+  hasActiveHeroLocation = false;
+  if (!heroLocationEl) return;
+  heroLocationEl.classList.remove('is-morphing');
+  heroLocationEl.style.opacity = '0';
 }
-
 /* Переход к другому альбому */
 function transitionToAlbum(targetAlbumIndex, targetPhotoIndex) {
   if (bootPhase !== 'ready' || isTransitioning) return;
