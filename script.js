@@ -31,6 +31,7 @@ const IMAGE_TIMEOUT_MS = 25000;
 const BG_THUMB_CONCURRENCY = 2;
 const BG_FULL_CONCURRENCY = 1;
 const NORMAL_CURSOR_SCALE = 16 / 24;
+const HERO_LOC_OFFSET_Y = 30;
 const IS_FILE_PROTOCOL = window.location.protocol === 'file:';
 
 let ALBUMS = [];
