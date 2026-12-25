@@ -1373,6 +1373,9 @@ window.addEventListener('resize', () => {
   if (bootPhase === 'hero' || (bootPhase === 'ready' && needsFirstCatchup)) {
     const center = getStageCenter();
     setCursorPosition(center.x, center.y);
+    if (bootPhase === 'hero' && hasActiveHeroLocation) {
+      setHeroLocationFrame(center.x, center.y, 1, 1);
+    }
   } else if (bootPhase === 'ready') {
     refreshLayoutCache();
     syncCursorSuppression();
