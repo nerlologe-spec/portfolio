@@ -190,17 +190,17 @@ button {
   animation: loaderPulse 1.1s ease-in-out infinite;
 }
 
-/* Подпись локации под заголовком альбома в фазе hero */
+/* Подпись локации под заголовком альбома (синхронизирована с курсором) */
 .hero-location {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 20;
-  max-width: 80%;
-  font-size: 12px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9998;
+  max-width: 80vw;
+  font-size: 12.5px;
   font-weight: 400;
   line-height: 1.2;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.015em;
   color: var(--muted);
   text-align: center;
   white-space: nowrap;
@@ -209,15 +209,13 @@ button {
   pointer-events: none;
   user-select: none;
   opacity: 0;
-  transform: translate(-50%, 16px);
-  transition:
-    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center top;
+  will-change: transform, opacity;
+  transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.hero-location.is-visible {
-  opacity: 1;
-  transform: translate(-50%, 22px);
+.hero-location.is-morphing {
+  transition: none !important;
 }
 
 @keyframes loaderPulse {
