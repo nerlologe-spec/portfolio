@@ -1034,7 +1034,7 @@ function enterHeroPhase() {
   setCursorScale(1);
   cursorMotionEl.classList.remove('is-away', 'is-suppressed');
   cursorEl.classList.add('is-visible');
-  showHeroLocation();
+  showHeroLocation(true);
 
   setTimeout(() => startHeroMorph(MORPH_DURATION_MS), HERO_HOLD_MS);
 }
@@ -1042,7 +1042,9 @@ function enterHeroPhase() {
 function startHeroMorph(durationMs = MORPH_DURATION_MS) {
   if (bootPhase !== 'hero') return;
   bootPhase = 'morphing';
-  hideHeroLocation();
+  if (hasActiveHeroLocation && heroLocationEl) {
+    heroLocationEl.classList.add('is-morphing');
+  }
 
   let flyingToPointer = !isTouchOnly && hasPointer && isPointerInside;
   let flightStartX = cursorX, flightStartY = cursorY, flightStartRaw = 0;
@@ -1083,10 +1085,16 @@ function startHeroMorph(durationMs = MORPH_DURATION_MS) {
       const center = getStageCenter();
       setCursorPosition(center.x, center.y);
     }
+    if (hasActiveHeroLocation) {
+      const fadeRaw = Math.min(1, raw / 0.78);
+      const locOpacity = Math.max(0, 1 - easeMorph(fadeRaw));
+      setHeroLocationFrame(cursorX, cursorY, 1 + (NORMAL_CURSOR_SCALE - 1) * tScale, locOpacity);
+    }
 
     if (raw < 1) { requestAnimationFrame(tick); return; }
 
     setCursorScale(NORMAL_CURSOR_SCALE);
+    hideHeroLocation();
     revealPhoto();
     bootPhase = 'ready';
     isTransitioning = false;
@@ -1293,6 +1301,12 @@ window.addEventListener('hashchange', () => {
     render({ immediate: true });
     if (bootPhase === 'hero') showHeroLocation();
   }
+  if (bootPhase === 'hero' || (bootPhase === 'ready' && needsFirstCatchup)) {
+    const center = getStageCenter();
+    setCursorPosition(center.x, center.y);
+    if (bootPhase === 'hero' && hasActiveHeroLocation) {
+      setHeroLocationFrame(center.x, center.y, 1, 1);
+    }
 });
 
 function handlePointerLeave() {
