@@ -1293,7 +1293,7 @@ window.addEventListener('hashchange', () => {
   if (isInfoOpen) resetInfoImmediate();
   updateNavButtons();
 
-  if (bootPhase === 'ready' && !isTransitioning && pos.albumIndex !== currentAlbumIndex) {
+if (bootPhase === 'ready' && !isTransitioning && pos.albumIndex !== currentAlbumIndex) {
     transitionToAlbum(pos.albumIndex, pos.photoIndex);
   } else {
     currentAlbumIndex = pos.albumIndex;
@@ -1301,12 +1301,6 @@ window.addEventListener('hashchange', () => {
     render({ immediate: true });
     if (bootPhase === 'hero') showHeroLocation();
   }
-  if (bootPhase === 'hero' || (bootPhase === 'ready' && needsFirstCatchup)) {
-    const center = getStageCenter();
-    setCursorPosition(center.x, center.y);
-    if (bootPhase === 'hero' && hasActiveHeroLocation) {
-      setHeroLocationFrame(center.x, center.y, 1, 1);
-    }
 });
 
 function handlePointerLeave() {
