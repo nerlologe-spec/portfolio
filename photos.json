@@ -82,6 +82,13 @@
       "title": "Сёян-юан",
       "photos": [
         {
+          "src": "images/p-1798402403226-1-rspn4.jpg",
+          "scale": 100,
+          "thumb": "images/thumbs/p-1798402403226-1-rspn4.webp",
+          "w": 2049,
+          "h": 2560
+        },
+        {
           "src": "images/p-1797880818420-o4jb.jpg",
           "scale": 100,
           "thumb": "images/thumbs/t-1798134690538-8-n7s6w.webp",
@@ -127,6 +134,34 @@
           "src": "images/p-1798384936287-1-ktjda.jpg",
           "scale": 100,
           "thumb": "images/thumbs/p-1798384936287-1-ktjda.webp",
+          "w": 2049,
+          "h": 2560
+        },
+        {
+          "src": "images/p-1798402506109-2-z7dm7.jpg",
+          "scale": 100,
+          "thumb": "images/thumbs/p-1798402506109-2-z7dm7.webp",
+          "w": 2047,
+          "h": 2560
+        },
+        {
+          "src": "images/p-1798402581996-3-enknd.jpg",
+          "scale": 100,
+          "thumb": "images/thumbs/p-1798402581996-3-enknd.webp",
+          "w": 2049,
+          "h": 2560
+        },
+        {
+          "src": "images/p-1798402611174-4-0hgtv.jpg",
+          "scale": 100,
+          "thumb": "images/thumbs/p-1798402611174-4-0hgtv.webp",
+          "w": 2049,
+          "h": 2560
+        },
+        {
+          "src": "images/p-1798402688226-5-b7eq1.jpg",
+          "scale": 100,
+          "thumb": "images/thumbs/p-1798402688226-5-b7eq1.webp",
           "w": 2049,
           "h": 2560
         }
